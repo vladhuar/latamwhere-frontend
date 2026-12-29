@@ -1,0 +1,26 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Página no encontrada" description="La página que buscas no existe en LatamWhere." noindex>
+  <section class="py-16 sm:py-24">
+    <div class="wrap-narrow">
+      <div class="empty-state relative overflow-hidden pt-14 sm:pt-16">
+        <span
+          class="pointer-events-none absolute -top-4 right-5 text-[clamp(5rem,14vw,9rem)] leading-none font-black tracking-tighter text-white/[0.05] select-none"
+          aria-hidden="true">404</span
+        >
+        <div class="empty-state__icon" aria-hidden="true">♪</div>
+        <h1>Esta página se salió del escenario</h1>
+        <p>
+          No encontramos la dirección que buscas. Puede que el enlace haya cambiado o que el
+          concierto ya no esté publicado.
+        </p>
+        <div class="flex flex-wrap justify-center gap-2.5">
+          <a class="btn btn-primary btn-sm" href="/">Ir al inicio</a>
+          <a class="btn btn-outline btn-sm" href="/eventos">Ver la cartelera</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</Layout>

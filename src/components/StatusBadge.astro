@@ -1,0 +1,17 @@
+---
+import type { EventStatus } from '../lib/types';
+import { statusMeta } from '../lib/format';
+
+interface Props {
+  status: EventStatus;
+  label?: string;
+  class?: string;
+}
+
+const { status, label, class: className = '' } = Astro.props;
+const meta = statusMeta(status);
+---
+
+<span class:list={['badge', meta.className, className]} title={label || meta.hint}>
+  {label || meta.label}
+</span>

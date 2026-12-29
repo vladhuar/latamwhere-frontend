@@ -1,0 +1,8 @@
+# Normaliza finales de línea a LF; las fuentes se tratan como binarias.
+* text=auto eol=lf
+*.woff2 binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary

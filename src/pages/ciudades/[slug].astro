@@ -1,0 +1,154 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Layout from '../../layouts/Layout.astro';
+import EventCard from '../../components/EventCard.astro';
+import EmptyState from '../../components/EmptyState.astro';
+import Pagination from '../../components/Pagination.astro';
+import { loadCityFirstPages, type CityFirstPage } from '../../lib/build';
+import { countryName, formatDate } from '../../lib/format';
+import type { EventSummary } from '../../lib/types';
+
+const LIMIT = 12;
+
+// La primera página de cada ciudad se genera en el build; ?page>1 se resuelve
+// en el navegador contra la API para no reconstruir el sitio por paginar.
+export const getStaticPaths: GetStaticPaths = async () => {
+  // getStaticPaths se ejecuta aislado antes del frontmatter: sin constantes externas.
+  const pages = await loadCityFirstPages(12);
+  return pages.map((page) => ({
+    params: { slug: page.city.slug },
+    props: { city: page.city, events: page.events, total: page.total },
+  }));
+};
+
+interface Props {
+  city: CityFirstPage['city'];
+  events: EventSummary[];
+  total: number;
+}
+
+const { city, events, total } = Astro.props as Props;
+const country = countryName(city.country_code);
+---
+
+<Layout
+  title={`Conciertos en ${city.name}`}
+  description={`Próximos conciertos en ${city.name}, ${country}: fechas, recintos y precios referenciales.`}
+>
+  <section class="page-hero">
+    <div class="wrap">
+      <ol class="breadcrumbs">
+        <li><a href="/">Inicio</a></li>
+        <li><a href="/ciudades">Ciudades</a></li>
+        <li>{city.name}</li>
+      </ol>
+      <span class="eyebrow eyebrow--light">{country}</span>
+      <h1>Conciertos en {city.name}</h1>
+      <p class="lead">
+        {city.upcoming_events > 0
+          ? `${city.upcoming_events} ${city.upcoming_events === 1 ? 'concierto próximo' : 'conciertos próximos'} en ${city.name}. El siguiente es el ${formatDate(city.next_event_date, city.timezone)}.`
+          : `Todavía no hay conciertos próximos en ${city.name}.`}
+      </p>
+      <div class="mt-6 flex flex-wrap gap-2.5">
+        <a class="btn btn-outline-light btn-sm" href="/ciudades">← Otras ciudades</a>
+        <a class="btn btn-primary btn-sm" href={`/eventos?city=${city.slug}`}>Ver en la cartelera</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="py-14 sm:py-16">
+    <div class="wrap">
+      <div class="mb-8 flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <span class="eyebrow">Agenda local</span>
+          <h2 class="mb-0 text-3xl font-black sm:text-4xl">Próximos eventos</h2>
+        </div>
+      </div>
+
+      <div id="city-events" data-city-slug={city.slug} data-limit={LIMIT}>
+        {events.length > 0 ? (
+          <>
+            <div class="card-grid">
+              {events.map((event) => (
+                <EventCard event={event} />
+              ))}
+            </div>
+            <Pagination
+              page={1}
+              limit={LIMIT}
+              total={total}
+              basePath={`/ciudades/${city.slug}`}
+            />
+          </>
+        ) : (
+          <EmptyState
+            title={`No hay conciertos próximos en ${city.name}`}
+            message="Vuelve pronto o explora otras ciudades con eventos en cartelera."
+            actionHref="/ciudades"
+            actionLabel="Explorar otras ciudades"
+            icon="◌"
+          />
+        )}
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  import { listEvents } from '../../lib/api';
+  import {
+    alertHTML,
+    emptyStateHTML,
+    eventCardHTML,
+    paginationHTML,
+  } from '../../lib/render';
+
+  const container = document.getElementById('city-events');
+  const slug = container?.dataset.citySlug || '';
+  const limit = Number.parseInt(container?.dataset.limit || '12', 10) || 12;
+  const rawPage = Number.parseInt(new URLSearchParams(window.location.search).get('page') || '1', 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+
+  async function loadPage(targetPage: number) {
+    if (!container || !slug || targetPage <= 1) return;
+
+    container.setAttribute('aria-busy', 'true');
+    container.classList.add('opacity-60', 'transition-opacity');
+    try {
+      const response = await listEvents({
+        city: slug,
+        limit,
+        offset: (targetPage - 1) * limit,
+      });
+
+      if (response.data.length > 0) {
+        container.innerHTML = `<div class="card-grid">${response.data.map(eventCardHTML).join('')}</div>${paginationHTML({
+          page: targetPage,
+          limit,
+          total: response.meta.total,
+          basePath: `/ciudades/${slug}`,
+        })}`;
+      } else {
+        const cityName = document.querySelector('h1')?.textContent?.replace(/^Conciertos en\s+/i, '') || '';
+        container.innerHTML = emptyStateHTML({
+          title: `No hay conciertos próximos en ${cityName}`,
+          message: 'Vuelve pronto o explora otras ciudades con eventos en cartelera.',
+          actionHref: '/ciudades',
+          actionLabel: 'Explorar otras ciudades',
+          icon: '◌',
+        });
+      }
+    } catch (error) {
+      container.innerHTML = alertHTML(
+        'error',
+        'No se pudo cargar la ciudad.',
+        error instanceof Error ? error.message : 'No se pudieron cargar los eventos.',
+      );
+    } finally {
+      container.removeAttribute('aria-busy');
+      container.classList.remove('opacity-60', 'transition-opacity');
+    }
+  }
+
+  void loadPage(page);
+</script>

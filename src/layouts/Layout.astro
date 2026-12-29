@@ -1,0 +1,70 @@
+---
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  keywords?: string;
+  noindex?: boolean;
+}
+
+const BRAND = 'LatamWhere';
+const {
+  title = 'LatamWhere — Conciertos en LATAM: fechas, recintos y precios',
+  description = 'Descubre conciertos en LATAM: próximos conciertos, fechas, recintos y precios referenciales de música en vivo en Latinoamérica.',
+  keywords = 'conciertos en latam, conciertos en latinoamérica, cartelera de conciertos, conciertos 2026, conciertos 2027, fechas de conciertos, entradas para conciertos, música en vivo',
+  noindex = false,
+} = Astro.props;
+
+const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
+const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin);
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="theme-color" content="#121b2e" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content={description} />
+    <meta name="keywords" content={keywords} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="canonical" href={canonical.href} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={BRAND} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:locale" content="es_LA" />
+    <title>{fullTitle}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+    <Header />
+    <div class="app-column">
+      <main id="contenido" class="flex-1 pb-24 lg:pb-0">
+        <slot />
+      </main>
+      <Footer />
+    </div>
+    <script is:inline>
+      // Oculta imágenes externas rotas para dejar visible el fondo/fallback del contenedor.
+      document.addEventListener(
+        'error',
+        function (event) {
+          var target = event.target;
+          if (target && target.tagName === 'IMG' && target.getAttribute('data-fallback') === 'hide') {
+            target.style.display = 'none';
+          }
+        },
+        true,
+      );
+    </script>
+  </body>
+</html>

@@ -1,0 +1,363 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { LATAM_COUNTRIES } from '../lib/format';
+---
+
+<Layout
+  title="Reportar un concierto o corregir datos"
+  description="Ayuda a mantener la cartelera de LatamWhere al día: reporta conciertos nuevos, cambios de precios, entradas agotadas o correcciones."
+>
+  <section class="page-hero">
+    <div class="wrap">
+      <span class="eyebrow eyebrow--light">Comunidad</span>
+      <h1>Ayúdanos a mantener la cartelera al día</h1>
+      <p class="lead">
+        ¿Falta un concierto, cambió el precio o se agotaron las entradas? Envíanos el dato
+        y nuestro equipo lo revisará antes de publicarlo.
+      </p>
+    </div>
+  </section>
+
+  <section class="py-14 sm:py-16">
+    <div class="wrap grid gap-7 lg:grid-cols-[minmax(0,1fr)_330px] lg:items-start">
+      <div class="panel">
+        <div id="report-success" class="alert alert--success" role="status" hidden>
+          <span aria-hidden="true">✓</span>
+          <div>
+            <strong>¡Gracias! Recibimos tu reporte.</strong>
+            <p id="report-success-text" class="mt-1 mb-0"></p>
+          </div>
+        </div>
+
+        <div id="report-alert" class="alert alert--error" role="alert" hidden>
+          <span aria-hidden="true">⚠</span>
+          <div>
+            <strong>No se pudo enviar el reporte.</strong>
+            <p id="report-alert-text" class="mt-1 mb-0"></p>
+          </div>
+        </div>
+
+        <form id="report-form" class="form-grid" novalidate>
+          <div class="field span-2">
+            <label for="report_type">Tipo de reporte</label>
+            <select id="report_type" name="report_type" required>
+              <option value="new_event">
+                Concierto nuevo que falta en la cartelera
+              </option>
+              <option value="price_update">
+                Actualización de precios
+              </option>
+              <option value="sold_out">
+                Entradas agotadas
+              </option>
+              <option value="correction">
+                Corrección de datos de un evento
+              </option>
+            </select>
+            <span class="hint" id="report-type-hint"></span>
+          </div>
+
+          <div class="field span-2" id="field-event-id" data-for="existing">
+            <label for="event_id">ID del evento (UUID)</label>
+            <input
+              id="event_id"
+              name="event_id"
+              type="text"
+              placeholder="ej. 616f7033-e809-487d-8866-520d24d6cc5f"
+              autocomplete="off"
+            />
+            <span class="hint">
+              Obligatorio para precios, agotados y correcciones. Lo encuentras en la URL o en
+              la ficha del evento.
+            </span>
+            <span class="field-error" data-error-for="event_id"></span>
+          </div>
+
+          <div class="field" data-for="new">
+            <label for="artist_name">Artista o banda</label>
+            <input
+              id="artist_name"
+              name="artist_name"
+              type="text"
+              maxlength="255"
+              placeholder="Ej. Bad Bunny"
+              autocomplete="off"
+            />
+            <span class="field-error" data-error-for="artist_name"></span>
+          </div>
+
+          <div class="field" data-for="new">
+            <label for="city">Ciudad</label>
+            <input
+              id="city"
+              name="city"
+              type="text"
+              maxlength="100"
+              placeholder="Ej. Santa Cruz"
+              autocomplete="off"
+            />
+            <span class="field-error" data-error-for="city"></span>
+          </div>
+
+          <div class="field" data-for="new">
+            <label for="country_code">País</label>
+            <select id="country_code" name="country_code">
+              <option value="">Selecciona un país</option>
+              {LATAM_COUNTRIES.map((country) => (
+                <option value={country.code}>{country.name}</option>
+              ))}
+            </select>
+            <span class="field-error" data-error-for="country_code"></span>
+          </div>
+
+          <div class="field span-2">
+            <label for="details">Detalles</label>
+            <textarea
+              id="details"
+              name="details"
+              minlength="10"
+              maxlength="2000"
+              required
+              placeholder="Cuéntanos la fecha, recinto, precios, enlaces o cualquier dato útil. Mínimo 10 caracteres."
+            ></textarea>
+            <span class="hint">Máximo 2000 caracteres. No incluyas datos personales.</span>
+            <span class="field-error" data-error-for="details"></span>
+          </div>
+
+          <div class="field span-2">
+            <label for="source_url">Enlace de referencia (opcional)</label>
+            <input
+              id="source_url"
+              name="source_url"
+              type="url"
+              maxlength="2048"
+              placeholder="https://…"
+              autocomplete="off"
+            />
+            <span class="hint">Una noticia, publicación oficial o página de la ticketera.</span>
+            <span class="field-error" data-error-for="source_url"></span>
+          </div>
+
+          <div class="span-2 form-actions">
+            <button class="btn btn-primary" type="submit" id="report-submit">
+              Enviar reporte
+            </button>
+            <p class="hint m-0">
+              Tu reporte queda pendiente de revisión. No se publica automáticamente.
+            </p>
+          </div>
+        </form>
+      </div>
+
+      <aside class="grid gap-5">
+        <div class="panel">
+          <span class="eyebrow">Cómo funciona</span>
+          <h2 class="text-2xl">Tu aporte suma</h2>
+          <ol class="m-0 mt-4 grid list-none gap-4 p-0">
+            <li class="relative pl-10">
+              <span class="absolute top-0 left-0 grid size-7 place-items-center rounded-full bg-gradient-to-br from-brand-cyan to-brand-aqua text-xs font-extrabold text-brand-deep" aria-hidden="true">1</span>
+              <strong class="mb-0.5 block text-sm text-white">Envías el reporte</strong>
+              <span class="text-sm leading-snug text-slate-400">Queda registrado como pendiente con un identificador.</span>
+            </li>
+            <li class="relative pl-10">
+              <span class="absolute top-0 left-0 grid size-7 place-items-center rounded-full bg-gradient-to-br from-brand-cyan to-brand-aqua text-xs font-extrabold text-brand-deep" aria-hidden="true">2</span>
+              <strong class="mb-0.5 block text-sm text-white">Lo revisamos</strong>
+              <span class="text-sm leading-snug text-slate-400">Comprobamos la información con fuentes oficiales o la ticketera.</span>
+            </li>
+            <li class="relative pl-10">
+              <span class="absolute top-0 left-0 grid size-7 place-items-center rounded-full bg-gradient-to-br from-brand-cyan to-brand-aqua text-xs font-extrabold text-brand-deep" aria-hidden="true">3</span>
+              <strong class="mb-0.5 block text-sm text-white">Se publica</strong>
+              <span class="text-sm leading-snug text-slate-400">El equipo actualiza la ficha y queda visible en la cartelera.</span>
+            </li>
+          </ol>
+        </div>
+
+        <div class="panel">
+          <h3 class="text-xs font-bold tracking-[0.12em] text-slate-400 uppercase">Consejos útiles</h3>
+          <ul class="m-0 grid list-disc gap-2 pl-5 text-sm text-slate-400">
+            <li>Indica la fecha y hora aproximada si reportas un concierto nuevo.</li>
+            <li>Para cambios de precio, menciona el sector y la moneda.</li>
+            <li>Un enlace oficial ayuda a verificar el dato mucho más rápido.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  import { fetchWithTimeout, getApiBase } from '../lib/api';
+
+  const form = document.getElementById('report-form') as HTMLFormElement | null;
+
+  if (form) {
+    const apiBase = getApiBase();
+    const typeSelect = document.getElementById('report_type') as HTMLSelectElement;
+    const typeHint = document.getElementById('report-type-hint');
+    const alertBox = document.getElementById('report-alert');
+    const alertText = document.getElementById('report-alert-text');
+    const successBox = document.getElementById('report-success');
+    const successText = document.getElementById('report-success-text');
+    const submitButton = document.getElementById('report-submit') as HTMLButtonElement;
+
+    const typeHints: Record<string, string> = {
+      new_event: 'Para conciertos que todavía no aparecen en la cartelera.',
+      price_update: 'Para corregir precios o agregar sectores de un evento existente.',
+      sold_out: 'Para avisar que las entradas de un evento existente se agotaron.',
+      correction: 'Para corregir fecha, recinto, título u otro dato de un evento existente.',
+    };
+
+    const fieldInputs: Record<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement> = {
+      event_id: document.getElementById('event_id') as HTMLInputElement,
+      artist_name: document.getElementById('artist_name') as HTMLInputElement,
+      city: document.getElementById('city') as HTMLInputElement,
+      country_code: document.getElementById('country_code') as HTMLSelectElement,
+      details: document.getElementById('details') as HTMLTextAreaElement,
+      source_url: document.getElementById('source_url') as HTMLInputElement,
+    };
+
+    function syncFields() {
+      const isNew = typeSelect.value === 'new_event';
+      if (typeHint) typeHint.textContent = typeHints[typeSelect.value] || '';
+
+      document.querySelectorAll<HTMLElement>('[data-for]').forEach((wrapper) => {
+        const forNew = wrapper.dataset.for === 'new';
+        const active = forNew === isNew;
+        wrapper.hidden = !active;
+        wrapper.style.display = active ? '' : 'none';
+      });
+
+      fieldInputs.event_id.required = !isNew;
+      fieldInputs.artist_name.required = isNew;
+      fieldInputs.city.required = isNew;
+      fieldInputs.country_code.required = isNew;
+    }
+
+    function clearErrors() {
+      document.querySelectorAll<HTMLElement>('[data-error-for]').forEach((el) => {
+        el.textContent = '';
+      });
+      Object.values(fieldInputs).forEach((input) => input.removeAttribute('aria-invalid'));
+    }
+
+    function showAlert(message: string) {
+      if (alertText) alertText.textContent = message;
+      if (alertBox) alertBox.hidden = false;
+      if (successBox) successBox.hidden = true;
+    }
+
+    // El sitio es estático: report_type y event_id llegan por query string y se
+    // aplican en el navegador al cargar el formulario.
+    const params = new URLSearchParams(window.location.search);
+    const validTypes = ['new_event', 'price_update', 'sold_out', 'correction'];
+    const queryType = params.get('report_type') || '';
+    const eventId = (params.get('event_id') || '').trim();
+    if (validTypes.includes(queryType)) {
+      typeSelect.value = queryType;
+    } else if (eventId) {
+      typeSelect.value = 'price_update';
+    }
+    fieldInputs.event_id.value = eventId;
+
+    typeSelect.addEventListener('change', syncFields);
+    syncFields();
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearErrors();
+      if (alertBox) alertBox.hidden = true;
+
+      const isNew = typeSelect.value === 'new_event';
+      const payload: Record<string, string> = {
+        report_type: typeSelect.value,
+        details: fieldInputs.details.value.trim(),
+      };
+
+      const optionalFields = ['event_id', 'artist_name', 'city', 'country_code', 'source_url'];
+      for (const key of optionalFields) {
+        const input = fieldInputs[key];
+        if (key === 'event_id' && isNew) continue;
+        if (!isNew && ['artist_name', 'city', 'country_code'].includes(key) && !input.value.trim()) {
+          continue;
+        }
+        if (input.value.trim()) payload[key] = input.value.trim();
+      }
+
+      // Validaciones mínimas para dar feedback inmediato antes de llamar a la API.
+      const localErrors: Record<string, string> = {};
+      if (payload.details.length < 10) localErrors.details = 'Describe el reporte con al menos 10 caracteres.';
+      if (isNew) {
+        if (!payload.artist_name) localErrors.artist_name = 'Indica el artista o banda.';
+        if (!payload.city) localErrors.city = 'Indica la ciudad.';
+        if (!payload.country_code) localErrors.country_code = 'Selecciona el país.';
+      } else if (!payload.event_id) {
+        localErrors.event_id = 'El ID del evento es obligatorio para este tipo de reporte.';
+      }
+
+      if (Object.keys(localErrors).length > 0) {
+        for (const [field, message] of Object.entries(localErrors)) {
+          const errorEl = document.querySelector<HTMLElement>(`[data-error-for="${field}"]`);
+          if (errorEl) errorEl.textContent = message;
+          fieldInputs[field]?.setAttribute('aria-invalid', 'true');
+        }
+        showAlert('Revisa los campos marcados antes de enviar.');
+        return;
+      }
+
+      submitButton.disabled = true;
+      const originalLabel = submitButton.textContent;
+      submitButton.textContent = 'Enviando…';
+
+      try {
+        const response = await fetchWithTimeout(`${apiBase}/reports`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+
+        let data: any = null;
+        try {
+          data = await response.json();
+        } catch {
+          data = null;
+        }
+
+        if (!response.ok) {
+          const apiError = data?.error;
+          const fields: Record<string, string> = apiError?.fields || {};
+          for (const [field, message] of Object.entries(fields)) {
+            const errorEl = document.querySelector<HTMLElement>(`[data-error-for="${field}"]`);
+            if (errorEl) errorEl.textContent = message;
+            if (fieldInputs[field]) fieldInputs[field].setAttribute('aria-invalid', 'true');
+          }
+          const message = apiError?.message || `La API respondió con error ${response.status}.`;
+          showAlert(
+            Object.keys(fields).length > 0
+              ? `${message} Revisa los campos marcados.`
+              : message,
+          );
+          return;
+        }
+
+        if (successText) {
+          successText.textContent = `Tu reporte quedó registrado con el ID ${data?.data?.id || '—'} y está pendiente de revisión.`;
+        }
+        if (successBox) successBox.hidden = false;
+        if (alertBox) alertBox.hidden = true;
+        form.reset();
+        syncFields();
+        successBox?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch {
+        showAlert(
+          'No se pudo conectar con la API de LatamWhere. Revisa tu conexión e intenta nuevamente.',
+        );
+      } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel || 'Enviar reporte';
+      }
+    });
+  }
+</script>

@@ -1,0 +1,227 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { LATAM_COUNTRIES } from '../../lib/format';
+---
+
+<Layout
+  title="Cartelera de conciertos"
+  description="Explora los próximos conciertos en Latinoamérica por país y ciudad: fechas, recintos y precios referenciales."
+>
+  <section class="page-hero">
+    <div class="wrap">
+      <span class="eyebrow eyebrow--light">Agenda regional</span>
+      <h1>Cartelera de conciertos</h1>
+      <p class="lead">
+        Todos los próximos conciertos publicados, ordenados por fecha. Filtra por país o
+        ciudad para encontrar tu próximo plan, o búscalo por nombre en el buscador.
+      </p>
+    </div>
+  </section>
+
+  <div class="wrap relative z-10 -mt-8">
+    <form
+      class="grid gap-4 rounded-3xl border border-white/10 bg-[#101b31]/95 p-5 shadow-2xl shadow-black/40 backdrop-blur-xl md:grid-cols-[1fr_1fr_auto] md:items-end"
+      method="get"
+      action="/eventos"
+      role="search"
+      aria-label="Filtrar conciertos"
+      data-eventos-filter
+    >
+      <div class="field">
+        <label for="filter-country">País</label>
+        <select id="filter-country" name="country" data-country-select>
+          <option value="">Todos los países</option>
+          {LATAM_COUNTRIES.map((item) => (
+            <option value={item.code}>{item.name}</option>
+          ))}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="filter-city">Ciudad</label>
+        <select id="filter-city" name="city" disabled data-city-select>
+          <option value="">Cargando ciudades…</option>
+        </select>
+        <span class="hint">Las ciudades disponibles dependen del país seleccionado.</span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 md:flex-nowrap">
+        <button class="btn btn-primary flex-1 md:flex-none" type="submit">Aplicar filtros</button>
+        <a class="btn btn-outline flex-1 md:flex-none" href="/eventos" data-eventos-clear hidden>Limpiar</a>
+      </div>
+    </form>
+  </div>
+
+  <section class="pt-10 pb-16 sm:pb-20">
+    <div class="wrap">
+      <div data-eventos-results aria-live="polite">
+        <div class="mb-7">
+          <span class="eyebrow">Resultados</span>
+          <h2 class="mb-0 text-3xl font-black sm:text-4xl">Cargando cartelera…</h2>
+        </div>
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  import { listCities, listEvents } from '../../lib/api';
+  import { countryName } from '../../lib/format';
+  import {
+    alertHTML,
+    emptyStateHTML,
+    escapeHtml,
+    eventCardHTML,
+    paginationHTML,
+  } from '../../lib/render';
+  import type { CitySummary, EventSummary } from '../../lib/types';
+
+  const LIMIT = 12;
+  const form = document.querySelector<HTMLFormElement>('[data-eventos-filter]');
+  const countrySelect = form?.querySelector<HTMLSelectElement>('[data-country-select]');
+  const citySelect = form?.querySelector<HTMLSelectElement>('[data-city-select]');
+  const clearLink = document.querySelector<HTMLAnchorElement>('[data-eventos-clear]');
+  const results = document.querySelector<HTMLElement>('[data-eventos-results]');
+
+  interface CityOption {
+    slug: string;
+    name: string;
+    country_code: string;
+    upcoming_events: number;
+  }
+
+  async function initEventos() {
+    if (!form || !countrySelect || !citySelect || !results) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const rawCountry = (params.get('country') || '').trim().toUpperCase();
+    const rawCity = (params.get('city') || '').trim().toLowerCase();
+    const rawPage = Number.parseInt(params.get('page') || '1', 10);
+    const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+    const country = /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : '';
+    const city = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(rawCity) ? rawCity : '';
+
+    if (country && Array.from(countrySelect.options).some((option) => option.value === country)) {
+      countrySelect.value = country;
+    }
+
+    let cities: CitySummary[] = [];
+    try {
+      cities = await listCities();
+    } catch {
+      cities = [];
+    }
+
+    const allCities: CityOption[] = [...cities]
+      .sort((a, b) => {
+        if (b.upcoming_events !== a.upcoming_events) return b.upcoming_events - a.upcoming_events;
+        return a.name.localeCompare(b.name, 'es');
+      })
+      .map(({ slug, name, country_code, upcoming_events }) => ({
+        slug,
+        name,
+        country_code,
+        upcoming_events,
+      }));
+
+    const syncCities = (keepSelection: string) => {
+      const code = countrySelect.value;
+      const list = code ? allCities.filter((item) => item.country_code === code) : allCities;
+
+      citySelect.replaceChildren();
+      const allOption = document.createElement('option');
+      allOption.value = '';
+      allOption.textContent = list.length === 0 ? 'Sin ciudades con eventos' : 'Todas las ciudades';
+      citySelect.appendChild(allOption);
+
+      for (const item of list) {
+        const option = document.createElement('option');
+        option.value = item.slug;
+        option.textContent = `${item.name} (${item.upcoming_events})`;
+        citySelect.appendChild(option);
+      }
+
+      citySelect.disabled = list.length === 0;
+      citySelect.value = list.some((item) => item.slug === keepSelection) ? keepSelection : '';
+    };
+
+    syncCities(city);
+    countrySelect.addEventListener('change', () => syncCities(''));
+
+    const availableCities = country
+      ? allCities.filter((item) => item.country_code === country)
+      : allCities;
+    const selectedCity = availableCities.find((item) => item.slug === citySelect.value) || null;
+
+    const query: Record<string, string> = {};
+    if (country) query.country = country;
+    if (city) query.city = city;
+
+    const activeFilters = Boolean(country || city);
+    if (clearLink) clearLink.hidden = !activeFilters;
+
+    const title = selectedCity
+      ? `Conciertos en ${selectedCity.name}`
+      : country
+        ? `Conciertos en ${countryName(country)}`
+        : 'Cartelera de conciertos';
+    const resultsTitle = activeFilters ? title : 'Próximos conciertos';
+    document.title = `${title} | LatamWhere`;
+
+    results.setAttribute('aria-busy', 'true');
+    try {
+      const response = await listEvents({
+        country: country || undefined,
+        city: selectedCity ? selectedCity.slug : undefined,
+        limit: LIMIT,
+        offset: (page - 1) * LIMIT,
+      });
+      const events: EventSummary[] = response.data;
+      const total = response.meta.total;
+
+      const headerHTML = `<div class="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span class="eyebrow">Resultados</span>
+          <h2 class="mb-0 text-3xl font-black sm:text-4xl">${escapeHtml(resultsTitle)}</h2>
+        </div>
+        <p class="m-0 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-sm font-semibold text-slate-300">
+          ${total} ${total === 1 ? 'concierto encontrado' : 'conciertos encontrados'}
+        </p>
+      </div>`;
+
+      if (events.length > 0) {
+        results.innerHTML = `${headerHTML}
+          <div class="card-grid">${events.map(eventCardHTML).join('')}</div>
+          ${paginationHTML({
+            page,
+            limit: LIMIT,
+            total,
+            basePath: '/eventos',
+            query,
+          })}`;
+      } else {
+        results.innerHTML = `${headerHTML}
+          ${emptyStateHTML({
+            title: 'No encontramos conciertos con esos filtros',
+            message:
+              'Prueba con otro país o ciudad, limpia los filtros o vuelve más tarde: la cartelera se actualiza constantemente.',
+            actionHref: '/eventos',
+            actionLabel: 'Ver todos los eventos',
+            icon: '◌',
+          })}`;
+      }
+    } catch (error) {
+      results.innerHTML = alertHTML(
+        'error',
+        'No se pudo cargar la cartelera.',
+        error instanceof Error
+          ? error.message
+          : 'No se pudo cargar la cartelera. Intenta nuevamente en unos segundos.',
+      );
+    } finally {
+      results.removeAttribute('aria-busy');
+    }
+  }
+
+  void initEventos();
+</script>

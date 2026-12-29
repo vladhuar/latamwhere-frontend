@@ -1,0 +1,19 @@
+---
+interface Props {
+  title: string;
+  message: string;
+  actionHref?: string;
+  actionLabel?: string;
+  icon?: string;
+}
+
+const { title, message, actionHref, actionLabel, icon = '♪' } = Astro.props;
+---
+
+<div class="empty-state">
+  <div class="empty-state__icon" aria-hidden="true">{icon}</div>
+  <h3>{title}</h3>
+  <p>{message}</p>
+  {actionHref && actionLabel && <a class="btn btn-primary btn-sm" href={actionHref}>{actionLabel}</a>}
+  <slot />
+</div>

@@ -1,0 +1,430 @@
+---
+import type { EventDetail } from '../lib/types';
+import { formatMoney } from '../lib/format';
+
+interface Props {
+  event: EventDetail;
+}
+
+const { event } = Astro.props;
+
+const tiers = [...event.ticket_tiers].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+const seatmapImage = event.seatmap_image_url || null;
+const genericPattern = /^\s*entrada general\b/i;
+const allGeneric = tiers.length > 0 && tiers.every((tier) => genericPattern.test(tier.sector_name));
+const mode: 'image' | 'generic' | 'zones' | 'empty' = seatmapImage
+  ? 'image'
+  : tiers.length === 0
+    ? 'empty'
+    : allGeneric
+      ? 'generic'
+      : 'zones';
+
+// Paleta de la marca para las zonas del esquema (se repite si hay más de 4 sectores).
+const ZONE_COLORS = [
+  { fill: '#20bbd8', ink: '#0c1424' },
+  { fill: '#14457f', ink: '#ffffff' },
+  { fill: '#20dad9', ink: '#0c1424' },
+  { fill: '#8be9e7', ink: '#0c1424' },
+];
+
+type ZoneKind = 'front' | 'floor' | 'side' | 'other';
+
+interface DiagramZone {
+  name: string;
+  priceLabel: string;
+  presale: boolean;
+  notes: string | null;
+  fill: string;
+  ink: string;
+  lines: string[];
+  kind: ZoneKind;
+}
+
+interface MapBlock {
+  zone: DiagramZone;
+  x: number;
+  y: number;
+  width: number;
+}
+
+interface MapRow {
+  y: number;
+  blocks: MapBlock[];
+}
+
+interface LegendItem {
+  name: string;
+  priceLabel: string;
+  presale: boolean;
+  notes: string | null;
+  fill: string;
+}
+
+const ROW_HEIGHT = 86;
+const ROW_GAP = 16;
+const STAGE_TOP = 30;
+const STAGE_HEIGHT = 52;
+const ROWS_TOP = 114;
+const ROWS_BOTTOM_EXTRA = 50;
+
+function wrapLabel(value: string, maxChars = 18, maxLines = 2): string[] {
+  const words = value.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (!current || candidate.length <= maxChars) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  if (lines.length === 0) return ['Sector'];
+  if (lines.length > maxLines) {
+    const kept = lines.slice(0, maxLines);
+    const last = kept[maxLines - 1];
+    kept[maxLines - 1] = `${last.slice(0, Math.max(1, maxChars - 1))}…`;
+    return kept;
+  }
+  return lines.map((line) => (line.length > maxChars ? `${line.slice(0, maxChars - 1)}…` : line));
+}
+
+function zoneKindOf(name: string): ZoneKind {
+  if (/vip|premium|platino|diamante|\boro\b|gold|fan|frente|front|pit|akm/i.test(name)) return 'front';
+  if (/general|pista|gramilla|cancha|floor|standing|arena|campo/i.test(name)) return 'floor';
+  if (/platea|tribuna|graderia|grada|balcon|palco|luneta|butaca|asiento|silla|preferente|preferencial/i.test(name)) {
+    return 'side';
+  }
+  return 'other';
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const result: T[][] = [];
+  for (let i = 0; i < items.length; i += size) result.push(items.slice(i, i + size));
+  return result;
+}
+
+let genericRange = '';
+if (mode === 'generic') {
+  const numeric = tiers
+    .map((tier) => ({ tier, value: Number(tier.price) }))
+    .filter((entry) => Number.isFinite(entry.value));
+  if (numeric.length > 0) {
+    const min = numeric.reduce((a, b) => (b.value < a.value ? b : a), numeric[0]);
+    const max = numeric.reduce((a, b) => (b.value > a.value ? b : a), numeric[0]);
+    const minLabel = formatMoney(min.tier.price, min.tier.currency);
+    const maxLabel = formatMoney(max.tier.price, max.tier.currency);
+    genericRange = min.value === max.value ? minLabel : `Desde ${minLabel} hasta ${maxLabel}`;
+  } else {
+    genericRange = formatMoney(tiers[0].price, tiers[0].currency);
+  }
+}
+
+const tierZones: DiagramZone[] = tiers.map((tier, index) => {
+  const color = ZONE_COLORS[index % ZONE_COLORS.length];
+  return {
+    name: tier.sector_name,
+    priceLabel: formatMoney(tier.price, tier.currency),
+    presale: tier.is_presale_price,
+    notes: tier.notes,
+    fill: color.fill,
+    ink: color.ink,
+    lines: wrapLabel(tier.sector_name),
+    kind: zoneKindOf(tier.sector_name),
+  };
+});
+
+const genericNotes = tiers
+  .map((tier) => tier.notes)
+  .filter((note): note is string => Boolean(note))
+  .filter((note, index, list) => list.indexOf(note) === index)
+  .join(' · ');
+
+const diagramZones: DiagramZone[] =
+  mode === 'generic'
+    ? [
+        {
+          name: 'Entrada general',
+          priceLabel: genericRange,
+          presale: tiers.some((tier) => tier.is_presale_price),
+          notes: genericNotes || null,
+          fill: ZONE_COLORS[0].fill,
+          ink: ZONE_COLORS[0].ink,
+          lines: ['Entrada general'],
+          kind: 'floor',
+        },
+      ]
+    : mode === 'zones'
+      ? tierZones
+      : [];
+
+// Distribución esquemática: primeras filas para zonas frontales (VIP, etc.),
+// luego general, laterales y el resto, en filas de hasta 3 bloques.
+const mapRows: MapRow[] = [];
+if (diagramZones.length > 0) {
+  const front = diagramZones.filter((zone) => zone.kind === 'front');
+  const kindOrder: Record<Exclude<ZoneKind, 'front'>, number> = { floor: 0, side: 1, other: 2 };
+  const rest = diagramZones
+    .filter((zone) => zone.kind !== 'front')
+    .sort((a, b) => kindOrder[a.kind as Exclude<ZoneKind, 'front'>] - kindOrder[b.kind as Exclude<ZoneKind, 'front'>]);
+
+  const groups: { zones: DiagramZone[]; front: boolean }[] = [
+    ...chunk(front, 3).map((zones) => ({ zones, front: true })),
+    ...chunk(rest, 3).map((zones) => ({ zones, front: false })),
+  ];
+
+  groups.forEach((group, rowIndex) => {
+    const xMin = group.front ? 72 : 44;
+    const xMax = group.front ? 568 : 596;
+    const gap = 14;
+    const count = group.zones.length;
+    const blockWidth = (xMax - xMin - gap * (count - 1)) / count;
+    const y = ROWS_TOP + rowIndex * (ROW_HEIGHT + ROW_GAP);
+    const blocks: MapBlock[] = group.zones.map((zone, index) => ({
+      zone,
+      x: xMin + index * (blockWidth + gap),
+      y,
+      width: blockWidth,
+    }));
+    mapRows.push({ y, blocks });
+  });
+}
+
+const mapHeight =
+  mapRows.length > 0
+    ? ROWS_TOP + mapRows.length * ROW_HEIGHT + (mapRows.length - 1) * ROW_GAP + ROWS_BOTTOM_EXTRA
+    : 250;
+
+const legendItems: LegendItem[] =
+  mode === 'generic'
+    ? diagramZones.map((zone) => ({
+        name: zone.name,
+        priceLabel: zone.priceLabel,
+        presale: zone.presale,
+        notes: zone.notes,
+        fill: zone.fill,
+      }))
+    : mode === 'zones' || mode === 'image'
+      ? tierZones.map((zone) => ({
+          name: zone.name,
+          priceLabel: zone.priceLabel,
+          presale: zone.presale,
+          notes: zone.notes,
+          fill: zone.fill,
+        }))
+      : [];
+
+const legendSummary = legendItems.map((item) => `${item.name}: ${item.priceLabel}`).join('; ');
+const mapNote =
+  mode === 'generic'
+    ? 'La ticketera no publica un desglose de sectores por zona para este evento: el esquema muestra la entrada general como una sola zona. El precio corresponde a la entrada general (desde/hasta).'
+    : mode === 'zones'
+      ? 'Esquema orientativo generado a partir de los sectores y precios publicados. La ubicación exacta de cada zona puede variar según el recinto y la ticketera.'
+      : 'Imagen referencial del recinto. La distribución real puede variar según la ticketera.';
+---
+
+<article id="mapa-sectores" class="panel scroll-mt-[132px] lg:scroll-mt-24">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <span class="eyebrow">Recinto</span>
+      <h2>Mapa de sectores</h2>
+      <p class="mt-1.5 mb-0 max-w-[58ch] text-sm text-slate-400">
+        {mode === 'image'
+          ? 'Distribución de sectores publicada para este evento.'
+          : mode === 'empty'
+            ? 'Distribución referencial del recinto.'
+            : 'Así se distribuyen las zonas dentro del recinto.'}
+      </p>
+    </div>
+    {mode !== 'empty' && <span class="badge badge--verified">Mapa referencial</span>}
+  </div>
+
+  {mode === 'empty' && (
+    <>
+      <figure class="m-0 mt-5 overflow-hidden rounded-2xl border border-dashed border-white/15 bg-brand-deep/50 p-2 sm:p-3">
+        <svg
+          class="block h-auto w-full"
+          viewBox="0 0 640 250"
+          role="img"
+          aria-label={`Sin mapa de sectores publicado para ${event.venue.name}`}
+        >
+          <rect x="10" y="10" width="620" height="230" rx="30" fill="#0c1424" stroke="rgba(255,255,255,0.08)" stroke-dasharray="6 8"></rect>
+          <rect x="170" y="34" width="300" height="48" rx="14" fill="#14457f" fill-opacity="0.6" stroke="rgba(255,255,255,0.12)"></rect>
+          <text x="320" y="64" text-anchor="middle" fill="#cbd5e1" font-size="12" font-weight="800" letter-spacing="2.5" font-family="Figtree, Segoe UI, system-ui, sans-serif">ESCENARIO</text>
+          <rect x="70" y="112" width="500" height="84" rx="14" fill="rgba(255,255,255,0.03)" stroke="rgba(139,233,231,0.28)" stroke-dasharray="7 7"></rect>
+          <text x="320" y="150" text-anchor="middle" fill="#cbd5e1" font-size="13" font-weight="800" font-family="Figtree, Segoe UI, system-ui, sans-serif">Sin sectores publicados</text>
+          <text x="320" y="170" text-anchor="middle" fill="#64748b" font-size="11.5" font-weight="600" font-family="Figtree, Segoe UI, system-ui, sans-serif">La ticketera aún no detalla la distribución del recinto</text>
+        </svg>
+      </figure>
+      <p class="mt-4 mb-0 text-sm leading-relaxed text-slate-400">
+        Todavía no hay un mapa ni sectores cargados para este evento. Si conoces la distribución
+        del recinto o los precios vigentes, puedes ayudarnos a completar la ficha.
+      </p>
+      <a
+        class="btn btn-outline btn-sm mt-4"
+        href={`/reportar?event_id=${event.id}&report_type=price_update`}
+      >
+        Reportar sectores o precios
+      </a>
+    </>
+  )}
+
+  {mode === 'image' && seatmapImage && (
+    <figure class="m-0 mt-5 overflow-hidden rounded-2xl border border-white/10 bg-brand-deep/70">
+      <img
+        class="max-h-[460px] w-full bg-brand-deep object-contain"
+        src={seatmapImage}
+        alt={`Mapa de sectores del recinto ${event.venue.name}`}
+        loading="lazy"
+        data-fallback="hide"
+      />
+      <figcaption class="border-t border-dashed border-white/10 px-3.5 py-2 text-xs text-slate-400">
+        Imagen del mapa de sectores cargada para este evento.
+      </figcaption>
+    </figure>
+  )}
+
+  {mode !== 'image' && mode !== 'empty' && mapRows.length > 0 && (
+    <figure class="m-0 mt-5 overflow-hidden rounded-2xl border border-white/10 bg-brand-deep/70 p-2 sm:p-3">
+      <svg
+        class="block h-auto w-full"
+        viewBox={`0 0 640 ${mapHeight}`}
+        role="img"
+        aria-labelledby="seatmap-title seatmap-desc"
+      >
+        <title id="seatmap-title">Mapa referencial de sectores de {event.venue.name}</title>
+        <desc id="seatmap-desc">
+          Escenario en la parte superior. Zonas: {legendSummary || 'sin sectores'}.
+        </desc>
+        <defs>
+          <linearGradient id="seatmap-stage" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#14457f"></stop>
+            <stop offset="100%" stop-color="#20bbd8"></stop>
+          </linearGradient>
+          <radialGradient id="seatmap-glow" cx="50%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#20dad9" stop-opacity="0.18"></stop>
+            <stop offset="100%" stop-color="#20dad9" stop-opacity="0"></stop>
+          </radialGradient>
+        </defs>
+
+        <rect x="10" y="10" width="620" height={mapHeight - 20} rx="30" fill="#0c1424" stroke="rgba(139,233,231,0.16)"></rect>
+        <rect x="10" y="10" width="620" height={mapHeight - 20} rx="30" fill="url(#seatmap-glow)"></rect>
+
+        <ellipse cx="320" cy={STAGE_TOP + STAGE_HEIGHT + 8} rx="240" ry="14" fill="#20dad9" opacity="0.12"></ellipse>
+        <rect x="160" y={STAGE_TOP} width="320" height={STAGE_HEIGHT} rx="16" fill="url(#seatmap-stage)" stroke="rgba(255,255,255,0.25)"></rect>
+        <text
+          x="320"
+          y={STAGE_TOP + 26}
+          text-anchor="middle"
+          fill="#ffffff"
+          font-size="12"
+          font-weight="800"
+          letter-spacing="2.5"
+          font-family="Figtree, Segoe UI, system-ui, sans-serif">ESCENARIO</text>
+        <text
+          x="320"
+          y={STAGE_TOP + 41}
+          text-anchor="middle"
+          fill="#d7fbfa"
+          font-size="10"
+          font-weight="600"
+          letter-spacing="0.6"
+          font-family="Figtree, Segoe UI, system-ui, sans-serif">vista referencial desde arriba</text>
+
+        {mapRows.map((row) =>
+          row.blocks.map((block) => (
+            <g>
+              <title>{block.zone.name} — {block.zone.priceLabel}</title>
+              <rect
+                x={block.x}
+                y={block.y}
+                width={block.width}
+                height={ROW_HEIGHT}
+                rx="14"
+                fill={block.zone.fill}
+                fill-opacity="0.92"
+                stroke="rgba(255,255,255,0.22)"
+              ></rect>
+              {block.zone.lines.map((line, lineIndex) => (
+                <text
+                  x={block.x + block.width / 2}
+                  y={block.y + (block.zone.lines.length > 1 ? 27 + lineIndex * 16 : 35)}
+                  text-anchor="middle"
+                  fill={block.zone.ink}
+                  font-size="12.5"
+                  font-weight="800"
+                  font-family="Figtree, Segoe UI, system-ui, sans-serif"
+                >
+                  {line}
+                </text>
+              ))}
+              <text
+                x={block.x + block.width / 2}
+                y={block.y + (block.zone.lines.length > 1 ? 67 : 58)}
+                text-anchor="middle"
+                fill={block.zone.ink}
+                fill-opacity="0.86"
+                font-size="11.5"
+                font-weight="700"
+                font-family="Figtree, Segoe UI, system-ui, sans-serif"
+              >
+                {block.zone.priceLabel}
+              </text>
+            </g>
+          )),
+        )}
+
+        <g>
+          <rect x="262" y={mapHeight - 38} width="116" height="22" rx="11" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.14)"></rect>
+          <text
+            x="320"
+            y={mapHeight - 23}
+            text-anchor="middle"
+            fill="#94a3b8"
+            font-size="9.5"
+            font-weight="800"
+            letter-spacing="1.6"
+            font-family="Figtree, Segoe UI, system-ui, sans-serif">ACCESOS</text>
+        </g>
+      </svg>
+      <figcaption class="px-2 pt-1 pb-1 text-center text-[0.7rem] font-semibold tracking-wide text-slate-500 uppercase">
+        Vista referencial · escenario arriba
+      </figcaption>
+    </figure>
+  )}
+
+  {legendItems.length > 0 && (
+    <ul class="m-0 mt-4 grid list-none gap-2 p-0">
+      {legendItems.map((item) => (
+        <li class="flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.035] px-3.5 py-2.5">
+          <div class="flex min-w-0 items-start gap-2.5">
+            <span
+              class="mt-1 size-3 shrink-0 rounded-[5px] ring-1 ring-white/25"
+              style={`background:${item.fill}`}
+              aria-hidden="true"
+            ></span>
+            <div class="min-w-0">
+              <strong class="block text-sm leading-snug font-bold text-white">{item.name}</strong>
+              {(item.presale || item.notes) && (
+                <span class="mt-1 flex flex-wrap items-center gap-1.5">
+                  {item.presale && <span class="badge status-presale">Preventa</span>}
+                  {item.notes && <span class="text-[0.7rem] leading-snug text-slate-400">{item.notes}</span>}
+                </span>
+              )}
+            </div>
+          </div>
+          <span class="max-w-[58%] shrink-0 text-right text-sm leading-snug font-extrabold text-brand-mint tabular-nums">{item.priceLabel}</span>
+        </li>
+      ))}
+    </ul>
+  )}
+
+  {mode !== 'empty' && (
+    <p class="mt-5 mb-0 border-t border-dashed border-white/10 pt-3.5 text-xs leading-relaxed text-slate-400">
+      {mapNote}
+    </p>
+  )}
+</article>

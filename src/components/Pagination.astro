@@ -1,0 +1,83 @@
+---
+import { buildQuery } from '../lib/format';
+
+interface Props {
+  page: number;
+  limit: number;
+  total: number;
+  basePath: string;
+  query?: Record<string, string>;
+}
+
+const { page, limit, total, basePath, query = {} } = Astro.props;
+const totalPages = Math.max(1, Math.ceil(total / limit));
+const safePage = Math.min(Math.max(1, page), totalPages);
+const from = total === 0 ? 0 : (safePage - 1) * limit + 1;
+const to = Math.min(total, safePage * limit);
+
+const pages: number[] = [];
+const start = Math.max(1, safePage - 2);
+const end = Math.min(totalPages, safePage + 2);
+for (let i = start; i <= end; i++) pages.push(i);
+
+function hrefFor(target: number) {
+  return `${basePath}${buildQuery(query, { page: target > 1 ? String(target) : null })}`;
+}
+
+const btnClass =
+  'rounded-full border border-white/15 bg-white/5 px-3.5 py-2 text-sm font-bold text-slate-100 no-underline transition hover:border-brand-aqua/60 hover:bg-white/10 hover:text-white';
+const disabledClass =
+  'rounded-full border border-white/10 px-3.5 py-2 text-sm font-bold text-slate-600';
+const pageClass = 'rounded-full px-3 py-2 text-sm font-bold no-underline transition';
+---
+
+<div class="mt-9 flex flex-wrap items-center justify-between gap-4">
+  <p class="m-0 text-sm text-slate-400">
+    Mostrando <strong class="text-white">{from}–{to}</strong> de <strong class="text-white">{total}</strong> conciertos
+  </p>
+
+  {totalPages > 1 && (
+    <nav class="flex flex-wrap items-center gap-2" aria-label="Paginación">
+      {safePage > 1 ? (
+        <a class={btnClass} href={hrefFor(safePage - 1)} rel="prev">← Anterior</a>
+      ) : (
+        <span class={disabledClass} aria-disabled="true">← Anterior</span>
+      )}
+
+      <span class="inline-flex items-center gap-1">
+        {start > 1 && (
+          <>
+            <a class:list={[pageClass, 'text-slate-300 hover:bg-white/5 hover:text-white']} href={hrefFor(1)}>1</a>
+            {start > 2 && <span class="px-1 text-slate-500">…</span>}
+          </>
+        )}
+        {pages.map((p) => (
+          <a
+            href={hrefFor(p)}
+            aria-current={p === safePage ? 'page' : undefined}
+            class:list={[
+              pageClass,
+              p === safePage
+                ? 'bg-gradient-to-r from-brand-cyan to-brand-aqua text-brand-deep shadow-lg shadow-brand-cyan/20'
+                : 'text-slate-300 hover:bg-white/5 hover:text-white',
+            ]}
+          >
+            {p}
+          </a>
+        ))}
+        {end < totalPages && (
+          <>
+            {end < totalPages - 1 && <span class="px-1 text-slate-500">…</span>}
+            <a class:list={[pageClass, 'text-slate-300 hover:bg-white/5 hover:text-white']} href={hrefFor(totalPages)}>{totalPages}</a>
+          </>
+        )}
+      </span>
+
+      {safePage < totalPages ? (
+        <a class={btnClass} href={hrefFor(safePage + 1)} rel="next">Siguiente →</a>
+      ) : (
+        <span class={disabledClass} aria-disabled="true">Siguiente →</span>
+      )}
+    </nav>
+  )}
+</div>

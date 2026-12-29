@@ -1,0 +1,121 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Layout from '../../layouts/Layout.astro';
+import EventCard from '../../components/EventCard.astro';
+import EmptyState from '../../components/EmptyState.astro';
+import ArtistLinks from '../../components/ArtistLinks.astro';
+import { loadBuildCatalog } from '../../lib/build';
+import { initialOf } from '../../lib/format';
+import type { ArtistRef, EventSummary } from '../../lib/types';
+
+// Un artista por cada artista único presente en las fichas públicas del
+// catálogo; sus próximos conciertos se derivan de esas mismas fichas.
+export const getStaticPaths: GetStaticPaths = async () => {
+  const { artists } = await loadBuildCatalog();
+  return artists.map(({ artist, events }) => ({
+    params: { slug: artist.slug },
+    props: { artist, events },
+  }));
+};
+
+interface Props {
+  artist: ArtistRef;
+  events: EventSummary[];
+}
+
+const { artist, events } = Astro.props as Props;
+const image = artist.image_url || null;
+const initial = initialOf(artist.name);
+const upcomingCount = events.length;
+---
+
+<Layout
+  title={`${artist.name} — Próximos conciertos`}
+  description={`Próximos conciertos de ${artist.name} en Latinoamérica: fechas, ciudades y recintos.`}
+>
+  <section class="page-hero">
+    {image && (
+      <img
+        class="pointer-events-none absolute inset-0 size-full scale-110 object-cover opacity-20 blur-3xl"
+        src={image}
+        alt=""
+        aria-hidden="true"
+        data-fallback="hide"
+      />
+    )}
+    <div class="wrap relative flex flex-col items-start gap-6 sm:flex-row sm:items-end sm:gap-9">
+      <div class="shrink-0 rounded-full bg-gradient-to-br from-brand-cyan via-brand-aqua to-brand-mint p-[3px] shadow-[0_26px_55px_-24px_rgba(32,218,217,0.55)]">
+        <div class="relative aspect-square w-32 overflow-hidden rounded-full bg-gradient-to-br from-brand-navy via-brand-ink to-brand-deep sm:w-44">
+          {image && (
+            <img
+              class="absolute inset-0 z-10 size-full object-cover"
+              src={image}
+              alt={`Imagen de ${artist.name}`}
+              data-fallback="hide"
+            />
+          )}
+          <span class="absolute inset-0 grid place-items-center text-6xl font-black text-brand-mint/70" aria-hidden="true">
+            {initial}
+          </span>
+        </div>
+      </div>
+
+      <div class="min-w-0 flex-1">
+        <ol class="breadcrumbs">
+          <li><a href="/">Inicio</a></li>
+          <li><a href="/eventos">Eventos</a></li>
+          <li>{artist.name}</li>
+        </ol>
+        <span class="eyebrow eyebrow--light">Artista</span>
+        <h1 class="mb-3">{artist.name}</h1>
+        <div class="mb-4 flex flex-wrap items-center gap-2">
+          {artist.genre && (
+            <span class="inline-block rounded-full border border-brand-cyan/30 bg-brand-cyan/10 px-3 py-1 text-xs font-bold tracking-wide text-brand-mint uppercase">
+              {artist.genre}
+            </span>
+          )}
+          <span class="inline-block rounded-full border border-white/12 bg-white/[0.06] px-3 py-1 text-xs font-bold tracking-wide text-slate-200">
+            {upcomingCount} {upcomingCount === 1 ? 'concierto próximo' : 'conciertos próximos'}
+          </span>
+        </div>
+        <p class="lead">
+          {artist.bio_es ||
+            `${upcomingCount} ${upcomingCount === 1 ? 'concierto próximo' : 'conciertos próximos'} en Latinoamérica.`}
+        </p>
+        {artist.links && artist.links.length > 0 && (
+          <ArtistLinks links={artist.links} class="mt-5" />
+        )}
+      </div>
+    </div>
+  </section>
+
+  <section class="py-12 sm:py-14">
+    <div class="wrap">
+      <div class="mb-7 flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <span class="eyebrow">En cartelera</span>
+          <h2 class="mb-1.5 text-3xl font-black sm:text-4xl">Próximos conciertos de {artist.name}</h2>
+          <p class="m-0 text-sm text-slate-400">
+            Fechas confirmadas en la región, ordenadas de la más cercana a la más lejana.
+          </p>
+        </div>
+        <a class="link-arrow" href="/eventos">Ver toda la cartelera →</a>
+      </div>
+
+      {events.length > 0 ? (
+        <div class="card-grid">
+          {events.map((event) => (
+            <EventCard event={event} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          title="Sin fechas por ahora"
+          message="Este artista no tiene conciertos próximos publicados."
+          actionHref="/eventos"
+          actionLabel="Ver otros eventos"
+        />
+      )}
+    </div>
+  </section>
+</Layout>

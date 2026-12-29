@@ -1,0 +1,3513 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { LATAM_COUNTRIES } from '../lib/format';
+
+const timezoneOptions = [
+  'America/La_Paz',
+  'America/Argentina/Buenos_Aires',
+  'America/Santiago',
+  'America/Lima',
+  'America/Bogota',
+  'America/Caracas',
+  'America/Mexico_City',
+  'America/Sao_Paulo',
+  'America/Montevideo',
+  'America/Asuncion',
+  'America/Guayaquil',
+  'America/Panama',
+  'America/Costa_Rica',
+  'America/Santo_Domingo',
+  'America/Guatemala',
+  'America/El_Salvador',
+  'America/Tegucigalpa',
+  'America/Managua',
+  'America/Havana',
+  'America/Puerto_Rico',
+];
+---
+
+<Layout
+  title="Panel de administración"
+  description="Panel local para crear y editar conciertos y revisar reportes de la comunidad en LatamWhere."
+  noindex
+>
+  <section class="page-hero">
+    <div class="wrap">
+      <span class="eyebrow eyebrow--light">Solo equipo</span>
+      <h1>Panel de administración</h1>
+      <p class="lead">
+        Crea y edita conciertos (quedan marcados como verificados manualmente y protegidos
+        frente al worker) y revisa los reportes enviados por la comunidad.
+      </p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <noscript>
+        <div class="alert alert--error" role="alert">
+          <span aria-hidden="true">⚠</span>
+          <div>
+            <strong>JavaScript es necesario</strong>
+            <p class="mt-1 mb-0">
+              El panel usa JavaScript para autenticarse con la API y guardar los cambios.
+            </p>
+          </div>
+        </div>
+      </noscript>
+
+      <div id="login-panel" class="panel admin-login" hidden>
+        <span class="eyebrow">Acceso restringido</span>
+        <h2>Ingresa tu token de administración</h2>
+        <p class="muted">
+          Usa el valor de <code>ADMIN_TOKEN</code> de <code>backend/.env</code>. Se envía a
+          la API local en el encabezado <code>X-Admin-Token</code>.
+        </p>
+
+        <div id="login-error" class="alert alert--error" role="alert" hidden>
+          <span aria-hidden="true" data-alert-icon>⚠</span>
+          <div>
+            <strong data-alert-title></strong>
+            <p class="mt-1 mb-0" data-alert-text></p>
+          </div>
+        </div>
+
+        <form id="login-form" class="login-form" novalidate>
+          <div class="field">
+            <label for="admin-token">Token de administración</label>
+            <input
+              id="admin-token"
+              name="token"
+              type="password"
+              autocomplete="off"
+              placeholder="Token de backend/.env (ADMIN_TOKEN)"
+              required
+            />
+            <span class="hint">
+              Se guarda únicamente en este navegador (localStorage) para mantener la sesión.
+            </span>
+          </div>
+          <button class="btn btn-primary" type="submit" id="login-submit">Entrar al panel</button>
+        </form>
+      </div>
+
+      <div id="admin-app" hidden>
+        <div class="admin-bar">
+          <div class="admin-tabs" role="tablist" aria-label="Secciones del panel">
+            <button
+              type="button"
+              class="admin-tab is-active"
+              role="tab"
+              id="tab-btn-events"
+              data-tab="events"
+              aria-controls="tab-events"
+              aria-selected="true">Eventos</button
+            >
+            <button
+              type="button"
+              class="admin-tab"
+              role="tab"
+              id="tab-btn-artists"
+              data-tab="artists"
+              aria-controls="tab-artists"
+              aria-selected="false">Artistas</button
+            >
+            <button
+              type="button"
+              class="admin-tab"
+              role="tab"
+              id="tab-btn-reports"
+              data-tab="reports"
+              aria-controls="tab-reports"
+              aria-selected="false">Reportes</button
+            >
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="logout-btn">Cerrar sesión</button>
+        </div>
+
+        <!-- ============ TAB EVENTOS ============ -->
+        <div id="tab-events" role="tabpanel" aria-labelledby="tab-btn-events" class="admin-stack">
+          <div class="panel">
+            <div class="form-head">
+              <div>
+                <span class="eyebrow">Eventos</span>
+                <h2>Buscar y gestionar eventos</h2>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="events-refresh">
+                Actualizar
+              </button>
+            </div>
+
+            <form id="events-filter-form" class="events-toolbar" novalidate>
+              <div class="field events-toolbar__q">
+                <label for="events-q">Buscar</label>
+                <input
+                  id="events-q"
+                  type="search"
+                  maxlength="100"
+                  placeholder="Artista, título, recinto o ciudad"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="field">
+                <label for="events-filter">Vista</label>
+                <select id="events-filter">
+                  <option value="upcoming" selected>Próximos</option>
+                  <option value="finalized">Finalizados</option>
+                  <option value="cancelled">Cancelados</option>
+                  <option value="deleted">Eliminados</option>
+                  <option value="all">Todos</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="events-verified">Verificación</label>
+                <select id="events-verified">
+                  <option value="" selected>Todos</option>
+                  <option value="true">Verificados manualmente</option>
+                  <option value="false">No verificados</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="events-prices">Precios</label>
+                <select id="events-prices">
+                  <option value="" selected>Todos</option>
+                  <option value="true">Con precios</option>
+                  <option value="false">Sin precios</option>
+                </select>
+              </div>
+              <div class="events-toolbar__actions">
+                <button type="submit" class="btn btn-dark btn-sm">Buscar</button>
+                <button type="button" class="btn btn-outline btn-sm" id="events-clear">
+                  Limpiar
+                </button>
+              </div>
+            </form>
+
+            <div id="events-alert" class="alert" role="status" hidden>
+              <span aria-hidden="true" data-alert-icon>✓</span>
+              <div>
+                <strong data-alert-title></strong>
+                <p class="mt-1 mb-0" data-alert-text></p>
+              </div>
+            </div>
+
+            <p id="events-summary" class="small muted events-summary"></p>
+            <div id="events-list" class="events-list"></div>
+
+            <div id="events-empty" class="empty-state" hidden>
+              <div class="empty-state__icon" aria-hidden="true">♪</div>
+              <h3 id="events-empty-title">No hay eventos en esta vista</h3>
+              <p id="events-empty-text">Prueba con otra búsqueda o cambia los filtros.</p>
+            </div>
+
+            <div id="events-pagination" class="reports-pagination" hidden>
+              <button type="button" class="btn btn-outline btn-sm" id="events-prev">
+                ← Anteriores
+              </button>
+              <span id="events-range" class="small muted"></span>
+              <button type="button" class="btn btn-outline btn-sm" id="events-next">
+                Siguientes →
+              </button>
+            </div>
+          </div>
+
+          <div id="price-editor" class="panel" hidden>
+            <div class="form-head">
+              <div>
+                <span class="eyebrow">Editar precios</span>
+                <h2 id="price-editor-title">Sectores y precios</h2>
+              </div>
+              <span class="badge status-presale">Solo precios</span>
+            </div>
+            <p class="muted small" id="price-editor-hint"></p>
+
+            <div id="price-editor-alert" class="alert" role="status" hidden>
+              <span aria-hidden="true" data-alert-icon>✓</span>
+              <div>
+                <strong data-alert-title></strong>
+                <p class="mt-1 mb-0" data-alert-text></p>
+              </div>
+            </div>
+
+            <div class="tiers-head">
+              <div>
+                <strong>Al menos un sector es obligatorio *</strong>
+                <p class="small muted mt-0.5 mb-0">
+                  Todos los sectores deben usar la misma moneda (código ISO de 3 letras,
+                  ej. BOB) y el precio es un decimal con hasta 2 decimales (ej. 350.00).
+                </p>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="price-add-tier-btn">
+                + Agregar sector
+              </button>
+            </div>
+
+            <div id="price-tiers-list" class="tiers-list"></div>
+            <span class="field-error" data-error-for="price_ticket_tiers"></span>
+
+            <div class="form-actions">
+              <button type="button" class="btn btn-primary" id="price-save-btn">
+                Guardar precios
+              </button>
+              <button type="button" class="btn btn-outline" id="price-cancel-btn">
+                Cancelar
+              </button>
+              <p class="small muted m-0">
+                Guardar aquí marca el evento como <code>verified_manually</code> y no cambia
+                los demás datos de la ficha.
+              </p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <span class="eyebrow">Editar existente</span>
+            <h2>Cargar un evento por su slug</h2>
+            <p class="muted small mb-3.5">
+              El slug aparece en la URL pública del evento: <code>/eventos/&lt;slug&gt;</code>.
+              También puedes pegar la URL completa o el slug de un evento publicado.
+            </p>
+            <form id="load-event-form" class="load-bar" novalidate>
+              <div class="field">
+                <label for="load-slug">Slug o URL del evento</label>
+                <input
+                  id="load-slug"
+                  name="slug"
+                  type="text"
+                  placeholder="Ej. shakira-la-paz-2027"
+                  autocomplete="off"
+                />
+              </div>
+              <button class="btn btn-dark" type="submit" id="load-btn">Cargar evento</button>
+            </form>
+            <p id="load-message" class="small load-message mt-2.5 mb-0" role="status"></p>
+          </div>
+
+          <div class="panel">
+            <div class="form-head">
+              <div>
+                <span class="eyebrow">Ficha del evento</span>
+                <h2 id="event-form-title">Nuevo evento</h2>
+              </div>
+              <span id="form-mode-badge" class="badge status-announced">Nuevo</span>
+            </div>
+
+            <div id="editing-banner" class="alert alert--info" hidden>
+              <span aria-hidden="true">✎</span>
+              <div>
+                Estás editando <strong id="editing-info"></strong>. Al guardar, los datos y
+                sectores se reemplazan y el evento queda verificado manualmente.
+                <a
+                  id="editing-view-link"
+                  class="alert-link"
+                  href="#"
+                  target="_blank"
+                  rel="noopener noreferrer">Ver ficha pública ↗</a
+                >
+              </div>
+            </div>
+
+            <div id="event-alert" class="alert" role="status" hidden>
+              <span aria-hidden="true" data-alert-icon>✓</span>
+              <div>
+                <strong data-alert-title></strong>
+                <p class="mt-1 mb-0" data-alert-text></p>
+                <a
+                  id="event-view-link"
+                  class="alert-link"
+                  href="#"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  hidden>Ver ficha pública ↗</a
+                >
+              </div>
+            </div>
+
+            <form id="event-form" class="form-grid" novalidate>
+              <input type="hidden" id="event-id" />
+
+              <h3 class="form-section-title">Datos del evento</h3>
+
+              <div class="field span-2">
+                <label for="ev-title">Título *</label>
+                <input
+                  id="ev-title"
+                  type="text"
+                  maxlength="255"
+                  placeholder="Ej. Shakira: Las Mujeres Ya No Lloran World Tour"
+                  autocomplete="off"
+                />
+                <span class="field-error" data-error-for="title"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-slug">Slug (opcional)</label>
+                <input
+                  id="ev-slug"
+                  type="text"
+                  maxlength="180"
+                  placeholder="se-genera-automaticamente"
+                  autocomplete="off"
+                />
+                <span class="hint">
+                  Al crear se genera como artista-ciudad-anio. En edición, cámbialo solo si
+                  quieres otra URL.
+                </span>
+                <span class="field-error" data-error-for="slug"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-status">Estado *</label>
+                <select id="ev-status">
+                  <option value="ON_SALE" selected>En venta (ON_SALE)</option>
+                  <option value="PRESALE">Preventa (PRESALE)</option>
+                  <option value="ANNOUNCED">Anunciado (ANNOUNCED)</option>
+                  <option value="SOLD_OUT">Agotado (SOLD_OUT)</option>
+                  <option value="CANCELLED">Cancelado (CANCELLED)</option>
+                  <option value="PAST">Finalizado (PAST)</option>
+                </select>
+                <span class="field-error" data-error-for="status"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-tour">Nombre de la gira (opcional)</label>
+                <input
+                  id="ev-tour"
+                  type="text"
+                  maxlength="255"
+                  placeholder="Ej. World Tour 2027"
+                  autocomplete="off"
+                />
+                <span class="field-error" data-error-for="tour_name"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-timezone">Zona horaria IANA de la ciudad *</label>
+                <input
+                  id="ev-timezone"
+                  type="text"
+                  list="tz-options"
+                  maxlength="64"
+                  placeholder="America/La_Paz"
+                  autocomplete="off"
+                />
+                <datalist id="tz-options">
+                  {timezoneOptions.map((tz) => <option value={tz}></option>)}
+                </datalist>
+                <span class="hint">
+                  Se usa para interpretar la fecha del evento y como zona horaria de la
+                  ciudad (ej. America/La_Paz).
+                </span>
+                <span class="field-error" data-error-for="city.timezone"></span>
+              </div>
+
+              <h3 class="form-section-title">Fecha y horas</h3>
+
+              <div class="field">
+                <label for="ev-event-date">Fecha y hora del evento *</label>
+                <input id="ev-event-date" type="datetime-local" />
+                <span class="hint">Se interpreta en la zona horaria de la ciudad.</span>
+                <span class="field-error" data-error-for="event_date"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-doors">Apertura de puertas (opcional)</label>
+                <input id="ev-doors" type="text" placeholder="18:00" maxlength="5" autocomplete="off" />
+                <span class="hint">Formato HH:MM de 24 horas.</span>
+                <span class="field-error" data-error-for="doors_open_time"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-presale-date">Inicio de preventa (opcional)</label>
+                <input id="ev-presale-date" type="datetime-local" />
+                <span class="field-error" data-error-for="presale_date"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-presale-bank">Banco / medio de preventa (opcional)</label>
+                <input
+                  id="ev-presale-bank"
+                  type="text"
+                  maxlength="100"
+                  placeholder="Ej. Banco Unión"
+                  autocomplete="off"
+                />
+                <span class="field-error" data-error-for="presale_bank"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-general-sale">Inicio de venta general (opcional)</label>
+                <input id="ev-general-sale" type="datetime-local" />
+                <span class="field-error" data-error-for="general_sale_date"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-platform">Ticketera (opcional)</label>
+                <input
+                  id="ev-platform"
+                  type="text"
+                  maxlength="100"
+                  placeholder="Ej. TodoTickets"
+                  autocomplete="off"
+                />
+                <span class="field-error" data-error-for="ticketing_platform"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-ticket-url">URL de boletos / compra (opcional)</label>
+                <input
+                  id="ev-ticket-url"
+                  type="url"
+                  maxlength="2048"
+                  placeholder="https://…"
+                  autocomplete="off"
+                />
+                <span class="hint">
+                  Enlace que abre el botón «Comprar boletos» (o «Ver en ticketera») de la ficha
+                  pública. Debe empezar por http:// o https://.
+                </span>
+                <span class="field-error" data-error-for="ticket_url"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-seatmap-url">Imagen del recinto / mapa de asientos (URL)</label>
+                <input
+                  id="ev-seatmap-url"
+                  type="url"
+                  maxlength="2048"
+                  placeholder="https://…"
+                  autocomplete="off"
+                />
+                <span class="hint">
+                  Se muestra como imagen del mapa de sectores en la ficha pública. Si queda
+                  vacía, la ficha genera un esquema referencial con los sectores y precios (o un
+                  estado vacío si el evento no tiene sectores).
+                </span>
+                <span class="field-error" data-error-for="seatmap_image_url"></span>
+              </div>
+
+              <h3 class="form-section-title">Artista</h3>
+
+              <div class="field span-2">
+                <label for="ev-artist-name">Artista o banda *</label>
+                <input
+                  id="ev-artist-name"
+                  type="text"
+                  maxlength="255"
+                  placeholder="Ej. Shakira"
+                  autocomplete="off"
+                />
+                <span class="hint">
+                  Si el artista no existe, se crea automáticamente con su slug. Si ya existe
+                  (mismo nombre sin distinguir mayúsculas), se reutiliza.
+                </span>
+                <span class="field-error" data-error-for="artist.name"></span>
+              </div>
+
+              <div class="field span-2">
+                <label for="ev-artist-image">Foto del artista (URL)</label>
+                <input
+                  id="ev-artist-image"
+                  type="url"
+                  maxlength="2048"
+                  placeholder="https://…"
+                  autocomplete="off"
+                />
+                <span class="hint">
+                  Si el artista es nuevo y dejas este campo vacío, la foto se completa
+                  automáticamente desde Deezer. Si escribes una URL o la borras en un artista
+                  existente, el campo queda protegido como edición manual.
+                </span>
+                <span class="field-error" data-error-for="artist.image_url"></span>
+                <div id="ev-artist-image-preview" class="artist-preview" hidden>
+                  <img id="ev-artist-image-preview-img" alt="Vista previa de la foto del artista" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="ev-artist-genre">Género musical</label>
+                <input
+                  id="ev-artist-genre"
+                  type="text"
+                  maxlength="100"
+                  placeholder="Ej. Pop latino"
+                  autocomplete="off"
+                />
+                <span class="field-error" data-error-for="artist.genre"></span>
+              </div>
+
+              <div class="field span-2">
+                <label for="ev-artist-bio">Biografía (español)</label>
+                <textarea
+                  id="ev-artist-bio"
+                  rows="3"
+                  maxlength="4000"
+                  placeholder="Biografía breve del artista en español"
+                ></textarea>
+                <span class="hint">
+                  La biografía solo se edita manualmente; el enriquecimiento automático no la
+                  modifica.
+                </span>
+                <span class="field-error" data-error-for="artist.bio_es"></span>
+              </div>
+
+              <h3 class="form-section-title">Recinto y ciudad</h3>
+
+              <div class="field">
+                <label for="ev-venue-name">Recinto *</label>
+                <input
+                  id="ev-venue-name"
+                  type="text"
+                  maxlength="255"
+                  placeholder="Ej. Estadio Hernando Siles"
+                  autocomplete="off"
+                />
+                <span class="field-error" data-error-for="venue.name"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-venue-address">Dirección (opcional)</label>
+                <input
+                  id="ev-venue-address"
+                  type="text"
+                  maxlength="500"
+                  placeholder="Ej. Av. Saavedra, Miraflores"
+                  autocomplete="off"
+                />
+                <span class="field-error" data-error-for="venue.address"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-venue-capacity">Capacidad (opcional)</label>
+                <input
+                  id="ev-venue-capacity"
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="Ej. 40000"
+                />
+                <span class="hint">
+                  La dirección y capacidad solo se guardan al crear un recinto nuevo en esa
+                  ciudad.
+                </span>
+                <span class="field-error" data-error-for="venue.capacity"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-city-name">Ciudad *</label>
+                <input
+                  id="ev-city-name"
+                  type="text"
+                  maxlength="120"
+                  placeholder="Ej. La Paz"
+                  autocomplete="off"
+                />
+                <span class="field-error" data-error-for="city.name"></span>
+              </div>
+
+              <div class="field">
+                <label for="ev-country">País *</label>
+                <select id="ev-country">
+                  <option value="">Selecciona un país</option>
+                  {LATAM_COUNTRIES.map((country) => (
+                    <option value={country.code} selected={country.code === 'BO'}>
+                      {country.name}
+                    </option>
+                  ))}
+                </select>
+                <span class="hint">
+                  Si la ciudad no existe en ese país, se crea con la zona horaria indicada
+                  arriba.
+                </span>
+                <span class="field-error" data-error-for="city.country_code"></span>
+              </div>
+
+              <h3 class="form-section-title">Sectores y precios</h3>
+
+              <div class="span-2 tiers-head">
+                <div>
+                  <strong>Al menos un sector es obligatorio *</strong>
+                  <p class="small muted mt-0.5 mb-0">
+                    Todos los sectores deben usar la misma moneda (código ISO de 3 letras,
+                    ej. BOB). El precio es un decimal con hasta 2 decimales (ej. 350.00).
+                  </p>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="add-tier-btn">
+                  + Agregar sector
+                </button>
+              </div>
+
+              <div class="span-2">
+                <div id="tiers-list" class="tiers-list"></div>
+                <span class="field-error" data-error-for="ticket_tiers"></span>
+              </div>
+
+              <h3 class="form-section-title">Setlist / repertorio</h3>
+
+              <div class="span-2 tiers-head">
+                <div>
+                  <strong>Repertorio del artista (opcional)</strong>
+                  <p class="small muted mt-0.5 mb-0">
+                    El setlist referencial se comparte entre todas las fechas del artista. Si
+                    marcas «Repertorio confirmado», se guarda solo para esta fecha. Si no lo
+                    tocas al guardar, el setlist existente no se modifica ni se copia.
+                  </p>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="setlist-add-btn">
+                  + Agregar canción
+                </button>
+              </div>
+
+              <div class="span-2">
+                <label class="checkbox-row">
+                  <input type="checkbox" id="ev-setlist-confirmed" />
+                  Repertorio confirmado (solo para esta fecha)
+                </label>
+              </div>
+
+              <div class="span-2">
+                <div id="setlist-list" class="setlist-list"></div>
+                <span class="field-error" data-error-for="setlist.songs"></span>
+              </div>
+
+              <div class="span-2 form-actions">
+                <button type="submit" class="btn btn-primary" id="event-submit-btn">Crear evento</button>
+                <button type="button" class="btn btn-outline" id="new-event-btn">Nuevo / limpiar</button>
+                <p class="small muted m-0">
+                  Guardar desde este panel marca el evento como <code>verified_manually</code>.
+                </p>
+              </div>
+            </form>
+
+            <template id="tier-template">
+              <div class="tier-row" data-tier-row>
+                <div class="tier-row__head">
+                  <span class="tier-row__title">Sector <span data-tier-index>1</span></span>
+                  <button type="button" class="tier-remove" data-remove-tier>Quitar</button>
+                </div>
+                <div class="tier-row__fields">
+                  <div class="field">
+                    <label>Sector</label>
+                    <input
+                      type="text"
+                      data-tier-field="sector_name"
+                      aria-label="Nombre del sector"
+                      maxlength="120"
+                      placeholder="Ej. Platea VIP"
+                      autocomplete="off"
+                    />
+                    <span class="field-error" data-tier-error="sector_name"></span>
+                  </div>
+                  <div class="field">
+                    <label>Precio</label>
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      data-tier-field="price"
+                      aria-label="Precio"
+                      placeholder="350.00"
+                      autocomplete="off"
+                    />
+                    <span class="field-error" data-tier-error="price"></span>
+                  </div>
+                  <div class="field">
+                    <label>Moneda</label>
+                    <input
+                      type="text"
+                      data-tier-field="currency"
+                      aria-label="Moneda"
+                      maxlength="3"
+                      placeholder="BOB"
+                      autocomplete="off"
+                    />
+                    <span class="field-error" data-tier-error="currency"></span>
+                  </div>
+                </div>
+                <div class="tier-row__extra">
+                  <div class="field">
+                    <label>Notas (opcional)</label>
+                    <input
+                      type="text"
+                      data-tier-field="notes"
+                      aria-label="Notas del sector"
+                      maxlength="255"
+                      placeholder="Ej. Incluye cargo por servicio"
+                      autocomplete="off"
+                    />
+                    <span class="field-error" data-tier-error="notes"></span>
+                  </div>
+                  <label class="checkbox-row">
+                    <input type="checkbox" data-tier-field="is_presale_price" />
+                    Precio de preventa
+                  </label>
+                </div>
+              </div>
+            </template>
+
+            <template id="setlist-song-template">
+              <div class="song-row" data-song-row>
+                <span class="song-row__index" data-song-index>1</span>
+                <div class="field">
+                  <label>Canción</label>
+                  <input
+                    type="text"
+                    data-song-field="title"
+                    aria-label="Título de la canción"
+                    maxlength="255"
+                    placeholder="Ej. TQG"
+                    autocomplete="off"
+                  />
+                  <span class="field-error" data-song-error="title"></span>
+                </div>
+                <div class="field">
+                  <label>Álbum (opcional)</label>
+                  <input
+                    type="text"
+                    data-song-field="album"
+                    aria-label="Álbum de la canción"
+                    maxlength="255"
+                    placeholder="Ej. Las Mujeres Ya No Lloran"
+                    autocomplete="off"
+                  />
+                  <span class="field-error" data-song-error="album"></span>
+                </div>
+                <button type="button" class="tier-remove" data-remove-song>Quitar</button>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- ============ TAB ARTISTAS ============ -->
+        <div id="tab-artists" role="tabpanel" aria-labelledby="tab-btn-artists" hidden class="admin-stack">
+          <div id="artists-alert" class="alert" role="status" hidden>
+            <span aria-hidden="true" data-alert-icon>✓</span>
+            <div>
+              <strong data-alert-title></strong>
+              <p class="mt-1 mb-0" data-alert-text></p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="form-head">
+              <div>
+                <span class="eyebrow">Artistas</span>
+                <h2>Buscar y editar artistas</h2>
+              </div>
+              <button type="button" class="btn btn-outline btn-sm" id="artists-refresh">
+                Actualizar
+              </button>
+            </div>
+
+            <form id="artists-filter-form" class="events-toolbar" novalidate>
+              <div class="field events-toolbar__q">
+                <label for="artists-q">Buscar</label>
+                <input
+                  id="artists-q"
+                  type="search"
+                  maxlength="100"
+                  placeholder="Nombre del artista"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="events-toolbar__actions">
+                <button type="submit" class="btn btn-dark btn-sm">Buscar</button>
+                <button type="button" class="btn btn-outline btn-sm" id="artists-clear">
+                  Limpiar
+                </button>
+              </div>
+            </form>
+
+            <p id="artists-summary" class="small muted events-summary"></p>
+            <div id="artists-list" class="events-list"></div>
+
+            <div id="artists-empty" class="empty-state" hidden>
+              <div class="empty-state__icon" aria-hidden="true">★</div>
+              <h3 id="artists-empty-title">No hay artistas en esta vista</h3>
+              <p id="artists-empty-text">Prueba con otra búsqueda o actualiza.</p>
+            </div>
+
+            <div id="artists-pagination" class="reports-pagination" hidden>
+              <button type="button" class="btn btn-outline btn-sm" id="artists-prev">
+                ← Anteriores
+              </button>
+              <span id="artists-range" class="small muted"></span>
+              <button type="button" class="btn btn-outline btn-sm" id="artists-next">
+                Siguientes →
+              </button>
+            </div>
+          </div>
+
+          <div id="artist-editor" class="panel" hidden>
+            <div class="form-head">
+              <div>
+                <span class="eyebrow">Editar artista</span>
+                <h2 id="artist-editor-title">Ficha del artista</h2>
+              </div>
+              <span id="artist-editor-badges" class="artist-badges"></span>
+            </div>
+
+            <div id="artist-editor-alert" class="alert" role="status" hidden>
+              <span aria-hidden="true" data-alert-icon>✓</span>
+              <div>
+                <strong data-alert-title></strong>
+                <p class="mt-1 mb-0" data-alert-text></p>
+              </div>
+            </div>
+
+            <form id="artist-form" class="form-grid" novalidate>
+              <input type="hidden" id="artist-id" />
+
+              <div class="field span-2">
+                <label for="artist-name">Nombre *</label>
+                <input id="artist-name" type="text" maxlength="255" autocomplete="off" />
+                <span class="hint">
+                  Cambiar el nombre no modifica el slug ni las URLs de sus eventos.
+                  <a id="artist-view-link" class="alert-link" href="#" target="_blank" rel="noopener noreferrer">
+                    Ver ficha pública ↗
+                  </a>
+                </span>
+                <span class="field-error" data-artist-error-for="name"></span>
+              </div>
+
+              <div class="field span-2">
+                <label for="artist-image-url">Foto (URL)</label>
+                <input
+                  id="artist-image-url"
+                  type="url"
+                  maxlength="2048"
+                  placeholder="https://…"
+                  autocomplete="off"
+                />
+                <span class="hint">
+                  Déjala vacía para borrarla y marcarla como edición manual (el enriquecimiento
+                  automático no la repondrá).
+                </span>
+                <span class="field-error" data-artist-error-for="image_url"></span>
+                <div id="artist-image-preview" class="artist-preview" hidden>
+                  <img id="artist-image-preview-img" alt="Vista previa de la foto del artista" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="artist-genre">Género musical</label>
+                <input
+                  id="artist-genre"
+                  type="text"
+                  maxlength="100"
+                  placeholder="Ej. Pop latino"
+                  autocomplete="off"
+                />
+                <span class="field-error" data-artist-error-for="genre"></span>
+              </div>
+
+              <div class="field span-2">
+                <label for="artist-bio">Biografía (español)</label>
+                <textarea
+                  id="artist-bio"
+                  rows="4"
+                  maxlength="4000"
+                  placeholder="Biografía breve del artista en español"
+                ></textarea>
+                <span class="hint">
+                  La biografía solo se edita manualmente; el enriquecimiento automático no la
+                  modifica.
+                </span>
+                <span class="field-error" data-artist-error-for="bio_es"></span>
+              </div>
+
+              <h3 class="form-section-title">Redes sociales y enlaces</h3>
+
+              <div class="span-2">
+                <p class="small muted m-0">
+                  Una URL por plataforma (máximo 8). Deja una plataforma vacía para quitarla;
+                  los cambios quedan protegidos como edición manual.
+                </p>
+                <div id="artist-links-list" class="artist-links-list">
+                  <div class="field">
+                    <label for="artist-link-spotify">Spotify</label>
+                    <input id="artist-link-spotify" type="url" maxlength="2048" data-artist-link="spotify" placeholder="https://open.spotify.com/artist/…" autocomplete="off" />
+                  </div>
+                  <div class="field">
+                    <label for="artist-link-deezer">Deezer</label>
+                    <input id="artist-link-deezer" type="url" maxlength="2048" data-artist-link="deezer" placeholder="https://www.deezer.com/artist/…" autocomplete="off" />
+                  </div>
+                  <div class="field">
+                    <label for="artist-link-youtube">YouTube</label>
+                    <input id="artist-link-youtube" type="url" maxlength="2048" data-artist-link="youtube" placeholder="https://www.youtube.com/…" autocomplete="off" />
+                  </div>
+                  <div class="field">
+                    <label for="artist-link-instagram">Instagram</label>
+                    <input id="artist-link-instagram" type="url" maxlength="2048" data-artist-link="instagram" placeholder="https://www.instagram.com/…" autocomplete="off" />
+                  </div>
+                  <div class="field">
+                    <label for="artist-link-facebook">Facebook</label>
+                    <input id="artist-link-facebook" type="url" maxlength="2048" data-artist-link="facebook" placeholder="https://www.facebook.com/…" autocomplete="off" />
+                  </div>
+                  <div class="field">
+                    <label for="artist-link-x">X (Twitter)</label>
+                    <input id="artist-link-x" type="url" maxlength="2048" data-artist-link="x" placeholder="https://x.com/…" autocomplete="off" />
+                  </div>
+                  <div class="field">
+                    <label for="artist-link-tiktok">TikTok</label>
+                    <input id="artist-link-tiktok" type="url" maxlength="2048" data-artist-link="tiktok" placeholder="https://www.tiktok.com/@…" autocomplete="off" />
+                  </div>
+                  <div class="field">
+                    <label for="artist-link-website">Sitio web</label>
+                    <input id="artist-link-website" type="url" maxlength="2048" data-artist-link="website" placeholder="https://…" autocomplete="off" />
+                  </div>
+                </div>
+                <span class="field-error" data-artist-error-for="links"></span>
+              </div>
+
+              <h3 class="form-section-title">Repertorio</h3>
+
+              <div class="span-2">
+                <p id="artist-setlist-info" class="small muted m-0"></p>
+                <p class="small muted mt-1.5 mb-0">
+                  El setlist se edita desde la pestaña <strong>Eventos</strong>, al abrir la
+                  ficha de una fecha del artista.
+                </p>
+              </div>
+
+              <div class="span-2 form-actions">
+                <button type="submit" class="btn btn-primary" id="artist-save-btn">Guardar artista</button>
+                <button type="button" class="btn btn-outline" id="artist-enrich-btn">
+                  Completar datos faltantes
+                </button>
+                <button type="button" class="btn btn-outline" id="artist-reset-auto-btn">
+                  Volver a datos automáticos
+                </button>
+                <button type="button" class="btn btn-outline" id="artist-close-btn">Cerrar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- ============ TAB REPORTES ============ -->
+        <div id="tab-reports" role="tabpanel" aria-labelledby="tab-btn-reports" hidden>
+          <div id="reports-alert" class="alert" role="status" hidden>
+            <span aria-hidden="true" data-alert-icon>✓</span>
+            <div>
+              <strong data-alert-title></strong>
+              <p class="mt-1 mb-0" data-alert-text></p>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="form-head">
+              <div>
+                <span class="eyebrow">Comunidad</span>
+                <h2>Reportes enviados</h2>
+              </div>
+            </div>
+
+            <div class="reports-toolbar">
+              <div class="field">
+                <label for="reports-status">Estado</label>
+                <select id="reports-status">
+                  <option value="pending" selected>Pendientes</option>
+                  <option value="approved">Aprobados</option>
+                  <option value="rejected">Rechazados</option>
+                  <option value="all">Todos</option>
+                </select>
+              </div>
+              <button type="button" class="btn btn-dark btn-sm" id="reports-refresh">Actualizar</button>
+              <p id="reports-summary" class="small muted mb-2.5 lg:ml-auto lg:mb-0"></p>
+            </div>
+
+            <div id="reports-list" class="reports-list"></div>
+
+            <div id="reports-empty" class="empty-state" hidden>
+              <div class="empty-state__icon" aria-hidden="true">✓</div>
+              <h3 id="reports-empty-title">No hay reportes en esta vista</h3>
+              <p id="reports-empty-text"></p>
+            </div>
+
+            <div id="reports-pagination" class="reports-pagination" hidden>
+              <button type="button" class="btn btn-outline btn-sm" id="reports-prev">
+                ← Anteriores
+              </button>
+              <span id="reports-range" class="small muted"></span>
+              <button type="button" class="btn btn-outline btn-sm" id="reports-next">
+                Siguientes →
+              </button>
+            </div>
+          </div>
+
+          <div class="panel mt-5">
+            <span class="eyebrow">Flujo sugerido</span>
+            <h3>Cómo procesar un reporte</h3>
+            <ol class="report-steps">
+              <li>
+                Revisa los detalles y la fuente. Para reportes de un evento existente copia
+                su <strong>ID</strong>.
+              </li>
+              <li>
+                Ve a la pestaña <strong>Eventos</strong>, busca el evento por su slug en la
+                cartelera (o pídelo al equipo) y cárgalo para editarlo.
+              </li>
+              <li>
+                Guarda los cambios y luego marca el reporte como <strong>Aprobado</strong> o
+                <strong>Rechazado</strong>. Los reportes de conciertos nuevos sirven como
+                guía para crear el evento.
+              </li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  import { fetchWithTimeout, getApiBase } from '../lib/api';
+  import {
+    countryName,
+    eventReportTypeLabel,
+    formatDateTime,
+    formatMoney,
+    fromZonedInputValue,
+    reportStatusLabel,
+    statusMeta,
+    toZonedInputValue,
+  } from '../lib/format';
+  import type {
+    AdminArtistDetail,
+    AdminArtistSummary,
+    AdminEventDetail,
+    AdminEventSummary,
+    EventDetail,
+    EventReport,
+    EventSetlist,
+    ListResponse,
+    ReportStatus,
+  } from '../lib/types';
+
+  const apiBase = getApiBase();
+  const TOKEN_KEY = 'latamwhere_admin_token';
+  const REPORTS_LIMIT = 50;
+  const EVENTS_LIMIT = 20;
+  const ARTISTS_LIMIT = 20;
+  const EVENT_FILTER_LABELS: Record<string, string> = {
+    upcoming: 'Próximos',
+    finalized: 'Finalizados',
+    cancelled: 'Cancelados',
+    deleted: 'Eliminados',
+    all: 'Todos',
+  };
+  const ARTIST_FIELD_LABELS: Record<string, string> = {
+    image_url: 'Foto',
+    genre: 'Género',
+    bio_es: 'Biografía',
+    links: 'Redes',
+    setlist: 'Setlist',
+  };
+  const ARTIST_LINK_PLATFORMS = [
+    'spotify',
+    'deezer',
+    'youtube',
+    'instagram',
+    'facebook',
+    'x',
+    'tiktok',
+    'website',
+  ] as const;
+  const HTTP_URL_PATTERN = /^https?:\/\/\S+$/i;
+
+  class HttpError extends Error {
+    status: number;
+    fields?: Record<string, string>;
+
+    constructor(status: number, message: string, fields?: Record<string, string>) {
+      super(message);
+      this.name = 'HttpError';
+      this.status = status;
+      this.fields = fields;
+    }
+  }
+
+  function byId<T extends HTMLElement>(id: string): T {
+    const node = document.getElementById(id);
+    if (!node) throw new Error(`Elemento #${id} no encontrado en /admin`);
+    return node as T;
+  }
+
+  function getStoredToken(): string {
+    try {
+      return localStorage.getItem(TOKEN_KEY) || '';
+    } catch {
+      return '';
+    }
+  }
+
+  function storeToken(value: string) {
+    try {
+      if (value) localStorage.setItem(TOKEN_KEY, value);
+      else localStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // Sin localStorage: la sesión dura solo lo que dure esta página.
+    }
+  }
+
+  // ---------- Elementos ----------
+  const loginPanel = byId<HTMLDivElement>('login-panel');
+  const loginError = byId<HTMLDivElement>('login-error');
+  const loginForm = byId<HTMLFormElement>('login-form');
+  const tokenInput = byId<HTMLInputElement>('admin-token');
+  const loginSubmit = byId<HTMLButtonElement>('login-submit');
+
+  const adminApp = byId<HTMLDivElement>('admin-app');
+  const logoutBtn = byId<HTMLButtonElement>('logout-btn');
+  const tabButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-tab]'));
+  const eventsPanel = byId<HTMLDivElement>('tab-events');
+  const reportsPanel = byId<HTMLDivElement>('tab-reports');
+  const artistsPanel = byId<HTMLDivElement>('tab-artists');
+
+  const eventAlert = byId<HTMLDivElement>('event-alert');
+  const eventViewLink = byId<HTMLAnchorElement>('event-view-link');
+  const editingBanner = byId<HTMLDivElement>('editing-banner');
+  const editingInfo = byId<HTMLElement>('editing-info');
+  const editingViewLink = byId<HTMLAnchorElement>('editing-view-link');
+
+  const loadEventForm = byId<HTMLFormElement>('load-event-form');
+  const loadSlugInput = byId<HTMLInputElement>('load-slug');
+  const loadBtn = byId<HTMLButtonElement>('load-btn');
+  const loadMessage = byId<HTMLParagraphElement>('load-message');
+
+  const eventForm = byId<HTMLFormElement>('event-form');
+  const eventFormTitle = byId<HTMLHeadingElement>('event-form-title');
+  const formModeBadge = byId<HTMLSpanElement>('form-mode-badge');
+  const eventIdInput = byId<HTMLInputElement>('event-id');
+  const titleInput = byId<HTMLInputElement>('ev-title');
+  const slugInput = byId<HTMLInputElement>('ev-slug');
+  const tourInput = byId<HTMLInputElement>('ev-tour');
+  const statusSelect = byId<HTMLSelectElement>('ev-status');
+  const tzInput = byId<HTMLInputElement>('ev-timezone');
+  const eventDateInput = byId<HTMLInputElement>('ev-event-date');
+  const doorsInput = byId<HTMLInputElement>('ev-doors');
+  const presaleDateInput = byId<HTMLInputElement>('ev-presale-date');
+  const presaleBankInput = byId<HTMLInputElement>('ev-presale-bank');
+  const generalSaleInput = byId<HTMLInputElement>('ev-general-sale');
+  const platformInput = byId<HTMLInputElement>('ev-platform');
+  const ticketUrlInput = byId<HTMLInputElement>('ev-ticket-url');
+  const seatmapInput = byId<HTMLInputElement>('ev-seatmap-url');
+  const evArtistNameInput = byId<HTMLInputElement>('ev-artist-name');
+  const evArtistImageInput = byId<HTMLInputElement>('ev-artist-image');
+  const evArtistImagePreview = byId<HTMLDivElement>('ev-artist-image-preview');
+  const evArtistImagePreviewImg = byId<HTMLImageElement>('ev-artist-image-preview-img');
+  const evArtistGenreInput = byId<HTMLInputElement>('ev-artist-genre');
+  const evArtistBioInput = byId<HTMLTextAreaElement>('ev-artist-bio');
+  const venueNameInput = byId<HTMLInputElement>('ev-venue-name');
+  const venueAddressInput = byId<HTMLInputElement>('ev-venue-address');
+  const capacityInput = byId<HTMLInputElement>('ev-venue-capacity');
+  const cityNameInput = byId<HTMLInputElement>('ev-city-name');
+  const countrySelect = byId<HTMLSelectElement>('ev-country');
+
+  const tiersList = byId<HTMLDivElement>('tiers-list');
+  const tierTemplate = byId<HTMLTemplateElement>('tier-template');
+  const addTierBtn = byId<HTMLButtonElement>('add-tier-btn');
+  const eventSubmitBtn = byId<HTMLButtonElement>('event-submit-btn');
+  const newEventBtn = byId<HTMLButtonElement>('new-event-btn');
+
+  const setlistConfirmedInput = byId<HTMLInputElement>('ev-setlist-confirmed');
+  const setlistList = byId<HTMLDivElement>('setlist-list');
+  const setlistTemplate = byId<HTMLTemplateElement>('setlist-song-template');
+  const setlistAddBtn = byId<HTMLButtonElement>('setlist-add-btn');
+
+  const artistsAlert = byId<HTMLDivElement>('artists-alert');
+  const artistsFilterForm = byId<HTMLFormElement>('artists-filter-form');
+  const artistsQInput = byId<HTMLInputElement>('artists-q');
+  const artistsRefreshBtn = byId<HTMLButtonElement>('artists-refresh');
+  const artistsClearBtn = byId<HTMLButtonElement>('artists-clear');
+  const artistsSummary = byId<HTMLParagraphElement>('artists-summary');
+  const artistsList = byId<HTMLDivElement>('artists-list');
+  const artistsEmpty = byId<HTMLDivElement>('artists-empty');
+  const artistsEmptyTitle = byId<HTMLHeadingElement>('artists-empty-title');
+  const artistsEmptyText = byId<HTMLParagraphElement>('artists-empty-text');
+  const artistsPagination = byId<HTMLDivElement>('artists-pagination');
+  const artistsPrev = byId<HTMLButtonElement>('artists-prev');
+  const artistsNext = byId<HTMLButtonElement>('artists-next');
+  const artistsRange = byId<HTMLSpanElement>('artists-range');
+
+  const artistEditor = byId<HTMLDivElement>('artist-editor');
+  const artistEditorTitle = byId<HTMLHeadingElement>('artist-editor-title');
+  const artistEditorBadges = byId<HTMLSpanElement>('artist-editor-badges');
+  const artistEditorAlert = byId<HTMLDivElement>('artist-editor-alert');
+  const artistForm = byId<HTMLFormElement>('artist-form');
+  const artistIdInput = byId<HTMLInputElement>('artist-id');
+  const artistNameInput = byId<HTMLInputElement>('artist-name');
+  const artistViewLink = byId<HTMLAnchorElement>('artist-view-link');
+  const artistImageUrlInput = byId<HTMLInputElement>('artist-image-url');
+  const artistImagePreview = byId<HTMLDivElement>('artist-image-preview');
+  const artistImagePreviewImg = byId<HTMLImageElement>('artist-image-preview-img');
+  const artistGenreInput = byId<HTMLInputElement>('artist-genre');
+  const artistBioInput = byId<HTMLTextAreaElement>('artist-bio');
+  const artistLinksList = byId<HTMLDivElement>('artist-links-list');
+  const artistSetlistInfo = byId<HTMLParagraphElement>('artist-setlist-info');
+  const artistSaveBtn = byId<HTMLButtonElement>('artist-save-btn');
+  const artistEnrichBtn = byId<HTMLButtonElement>('artist-enrich-btn');
+  const artistResetAutoBtn = byId<HTMLButtonElement>('artist-reset-auto-btn');
+  const artistCloseBtn = byId<HTMLButtonElement>('artist-close-btn');
+
+  const eventsFilterForm = byId<HTMLFormElement>('events-filter-form');
+  const eventsQInput = byId<HTMLInputElement>('events-q');
+  const eventsFilterSelect = byId<HTMLSelectElement>('events-filter');
+  const eventsVerifiedSelect = byId<HTMLSelectElement>('events-verified');
+  const eventsPricesSelect = byId<HTMLSelectElement>('events-prices');
+  const eventsRefreshBtn = byId<HTMLButtonElement>('events-refresh');
+  const eventsClearBtn = byId<HTMLButtonElement>('events-clear');
+  const eventsAlert = byId<HTMLDivElement>('events-alert');
+  const eventsSummary = byId<HTMLParagraphElement>('events-summary');
+  const eventsList = byId<HTMLDivElement>('events-list');
+  const eventsEmpty = byId<HTMLDivElement>('events-empty');
+  const eventsEmptyTitle = byId<HTMLHeadingElement>('events-empty-title');
+  const eventsEmptyText = byId<HTMLParagraphElement>('events-empty-text');
+  const eventsPagination = byId<HTMLDivElement>('events-pagination');
+  const eventsPrev = byId<HTMLButtonElement>('events-prev');
+  const eventsNext = byId<HTMLButtonElement>('events-next');
+  const eventsRange = byId<HTMLSpanElement>('events-range');
+
+  const priceEditor = byId<HTMLDivElement>('price-editor');
+  const priceEditorTitle = byId<HTMLHeadingElement>('price-editor-title');
+  const priceEditorHint = byId<HTMLParagraphElement>('price-editor-hint');
+  const priceEditorAlert = byId<HTMLDivElement>('price-editor-alert');
+  const priceTiersList = byId<HTMLDivElement>('price-tiers-list');
+  const priceAddTierBtn = byId<HTMLButtonElement>('price-add-tier-btn');
+  const priceSaveBtn = byId<HTMLButtonElement>('price-save-btn');
+  const priceCancelBtn = byId<HTMLButtonElement>('price-cancel-btn');
+
+  const reportsAlert = byId<HTMLDivElement>('reports-alert');
+  const reportsStatusSelect = byId<HTMLSelectElement>('reports-status');
+  const reportsRefreshBtn = byId<HTMLButtonElement>('reports-refresh');
+  const reportsSummary = byId<HTMLParagraphElement>('reports-summary');
+  const reportsList = byId<HTMLDivElement>('reports-list');
+  const reportsEmpty = byId<HTMLDivElement>('reports-empty');
+  const reportsEmptyTitle = byId<HTMLHeadingElement>('reports-empty-title');
+  const reportsEmptyText = byId<HTMLParagraphElement>('reports-empty-text');
+  const reportsPagination = byId<HTMLDivElement>('reports-pagination');
+  const reportsPrev = byId<HTMLButtonElement>('reports-prev');
+  const reportsNext = byId<HTMLButtonElement>('reports-next');
+  const reportsRange = byId<HTMLSpanElement>('reports-range');
+
+  const fieldInputs: Record<
+    string,
+    HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+  > = {
+    title: titleInput,
+    slug: slugInput,
+    tour_name: tourInput,
+    status: statusSelect,
+    event_date: eventDateInput,
+    doors_open_time: doorsInput,
+    'city.timezone': tzInput,
+    presale_date: presaleDateInput,
+    presale_bank: presaleBankInput,
+    general_sale_date: generalSaleInput,
+    ticketing_platform: platformInput,
+    ticket_url: ticketUrlInput,
+    seatmap_image_url: seatmapInput,
+    'artist.name': evArtistNameInput,
+    'artist.image_url': evArtistImageInput,
+    'artist.genre': evArtistGenreInput,
+    'artist.bio_es': evArtistBioInput,
+    'venue.name': venueNameInput,
+    'venue.address': venueAddressInput,
+    'venue.capacity': capacityInput,
+    'city.name': cityNameInput,
+    'city.country_code': countrySelect,
+  };
+
+  const artistFieldInputs: Record<
+    string,
+    HTMLInputElement | HTMLTextAreaElement
+  > = {
+    name: artistNameInput,
+    image_url: artistImageUrlInput,
+    genre: artistGenreInput,
+    bio_es: artistBioInput,
+  };
+
+  // ---------- Alertas ----------
+  type AlertKind = 'success' | 'error' | 'info';
+  const ALERT_ICONS: Record<AlertKind, string> = { success: '✓', error: '⚠', info: 'ℹ' };
+
+  function setAlert(el: HTMLElement, kind: AlertKind, title: string, message: string) {
+    el.hidden = false;
+    el.classList.remove('alert--success', 'alert--error', 'alert--info');
+    el.classList.add(`alert--${kind}`);
+    el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    const icon = el.querySelector<HTMLElement>('[data-alert-icon]');
+    if (icon) icon.textContent = ALERT_ICONS[kind];
+    const titleEl = el.querySelector<HTMLElement>('[data-alert-title]');
+    if (titleEl) titleEl.textContent = title;
+    const textEl = el.querySelector<HTMLElement>('[data-alert-text]');
+    if (textEl) textEl.textContent = message;
+    if (el === eventAlert) eventViewLink.hidden = true;
+  }
+
+  function hideAlert(el: HTMLElement) {
+    el.hidden = true;
+  }
+
+  function focusAlert(el: HTMLElement) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  // ---------- Sesión ----------
+  let token = getStoredToken();
+
+  function showLogin(message = '') {
+    adminApp.hidden = true;
+    loginPanel.hidden = false;
+    tokenInput.value = '';
+    if (message) setAlert(loginError, 'error', 'Acceso requerido', message);
+    else hideAlert(loginError);
+    window.setTimeout(() => tokenInput.focus(), 30);
+  }
+
+  function showApp() {
+    loginPanel.hidden = true;
+    adminApp.hidden = false;
+    hideAlert(loginError);
+  }
+
+  function signOut(message = '') {
+    token = '';
+    storeToken('');
+    showLogin(message);
+  }
+
+  function handleUnauthorized() {
+    token = '';
+    storeToken('');
+    showLogin('Tu token no es válido o expiró. Ingresa el token de administración nuevamente.');
+  }
+
+  async function adminFetch<T>(
+    path: string,
+    options: { method?: string; body?: string } = {},
+  ): Promise<T> {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'X-Admin-Token': token,
+    };
+    if (options.body) headers['Content-Type'] = 'application/json';
+
+    let response: Response;
+    try {
+      response = await fetchWithTimeout(`${apiBase}${path}`, {
+        method: options.method || 'GET',
+        headers,
+        body: options.body,
+      });
+    } catch {
+      throw new HttpError(
+        0,
+        'No se pudo conectar con la API de LatamWhere. Revisa tu conexión e intenta nuevamente.',
+      );
+    }
+
+    let payload: any = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+
+    if (!response.ok) {
+      throw new HttpError(
+        response.status,
+        payload?.error?.message || `La API respondió con error ${response.status}.`,
+        payload?.error?.fields,
+      );
+    }
+    return payload as T;
+  }
+
+  // ---------- Tabs ----------
+  function activateTab(name: 'events' | 'reports' | 'artists') {
+    for (const btn of tabButtons) {
+      const active = btn.dataset.tab === name;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+    eventsPanel.hidden = name !== 'events';
+    reportsPanel.hidden = name !== 'reports';
+    artistsPanel.hidden = name !== 'artists';
+    if (name === 'events') {
+      hideAlert(eventsAlert);
+      void loadEvents(eventsOffset);
+    } else if (name === 'artists') {
+      hideAlert(artistsAlert);
+      void loadArtists(artistsOffset);
+    } else {
+      hideAlert(reportsAlert);
+      void loadReports(reportsOffset);
+    }
+  }
+
+  // ---------- Vista previa de imagen de artista ----------
+  function setImagePreview(url: string, container: HTMLElement, img: HTMLImageElement) {
+    const trimmed = url.trim();
+    container.hidden = true;
+    if (!/^https?:\/\//i.test(trimmed)) {
+      img.removeAttribute('src');
+      return;
+    }
+    img.onload = () => {
+      container.hidden = false;
+    };
+    img.onerror = () => {
+      container.hidden = true;
+    };
+    img.src = trimmed;
+  }
+
+  // ---------- Formulario de evento: setlist ----------
+  interface SongFormValues {
+    title?: string;
+    album?: string;
+  }
+
+  function getSongRows(): HTMLElement[] {
+    return Array.from(setlistList.querySelectorAll<HTMLElement>('[data-song-row]'));
+  }
+
+  function refreshSongLabels() {
+    getSongRows().forEach((row, index) => {
+      const indexEl = row.querySelector<HTMLElement>('[data-song-index]');
+      if (indexEl) indexEl.textContent = String(index + 1);
+    });
+  }
+
+  function addSongRow(values: SongFormValues = {}) {
+    const fragment = setlistTemplate.content.cloneNode(true) as DocumentFragment;
+    const row = fragment.querySelector<HTMLElement>('[data-song-row]');
+    if (!row) return;
+    const titleInput = row.querySelector<HTMLInputElement>('[data-song-field="title"]');
+    const albumInput = row.querySelector<HTMLInputElement>('[data-song-field="album"]');
+    if (titleInput) titleInput.value = values.title || '';
+    if (albumInput) albumInput.value = values.album || '';
+    setlistList.append(fragment);
+    refreshSongLabels();
+  }
+
+  function renderSetlist(setlist: EventSetlist | null) {
+    setlistList.replaceChildren();
+    if (setlist) {
+      const songs = [...setlist.songs].sort((a, b) => a.order - b.order);
+      for (const song of songs) {
+        addSongRow({ title: song.title, album: song.album || '' });
+      }
+    }
+    refreshSongLabels();
+  }
+
+  function collectSongs(): Array<{ title: string; album: string }> {
+    const songs: Array<{ title: string; album: string }> = [];
+    for (const row of getSongRows()) {
+      const title =
+        row.querySelector<HTMLInputElement>('[data-song-field="title"]')?.value.trim() || '';
+      const album =
+        row.querySelector<HTMLInputElement>('[data-song-field="album"]')?.value.trim() || '';
+      if (!title && !album) continue;
+      songs.push({ title, album });
+    }
+    return songs;
+  }
+
+  function clearSongErrors() {
+    setlistList.querySelectorAll<HTMLElement>('[data-song-error]').forEach((node) => {
+      node.textContent = '';
+    });
+    setlistList.querySelectorAll<HTMLElement>('[data-song-field]').forEach((node) => {
+      node.removeAttribute('aria-invalid');
+    });
+  }
+
+  // ---------- Formulario de artista (pestaña Artistas) ----------
+  function clearArtistErrors() {
+    artistForm.querySelectorAll<HTMLElement>('[data-artist-error-for]').forEach((node) => {
+      node.textContent = '';
+    });
+    Object.values(artistFieldInputs).forEach((input) => input.removeAttribute('aria-invalid'));
+    artistLinksList.querySelectorAll<HTMLElement>('input').forEach((input) => {
+      input.removeAttribute('aria-invalid');
+    });
+  }
+
+  function applyArtistFieldErrors(fields: Record<string, string>) {
+    let linksMessage = '';
+    for (const [key, message] of Object.entries(fields)) {
+      if (key === 'links' || key.startsWith('links[')) {
+        if (!linksMessage) linksMessage = message;
+        continue;
+      }
+      const errorEl = artistForm.querySelector<HTMLElement>(`[data-artist-error-for="${key}"]`);
+      if (errorEl) errorEl.textContent = message;
+      const input = artistFieldInputs[key];
+      if (input) input.setAttribute('aria-invalid', 'true');
+    }
+    if (linksMessage) {
+      const linkError = artistForm.querySelector<HTMLElement>('[data-artist-error-for="links"]');
+      if (linkError) linkError.textContent = linksMessage;
+    }
+  }
+
+  // ---------- Formulario de evento: sectores ----------
+  interface TierFormValues {
+    sector_name?: string;
+    price?: string;
+    currency?: string;
+    is_presale_price?: boolean;
+    notes?: string | null;
+  }
+
+  function getTierRows(container: HTMLElement = tiersList): HTMLElement[] {
+    return Array.from(container.querySelectorAll<HTMLElement>('[data-tier-row]'));
+  }
+
+  function refreshTierLabels(container: HTMLElement = tiersList) {
+    getTierRows(container).forEach((row, index) => {
+      const indexEl = row.querySelector<HTMLElement>('[data-tier-index]');
+      if (indexEl) indexEl.textContent = String(index + 1);
+    });
+  }
+
+  function addTier(values: TierFormValues = {}, container: HTMLElement = tiersList) {
+    const fragment = tierTemplate.content.cloneNode(true) as DocumentFragment;
+    const row = fragment.querySelector<HTMLElement>('[data-tier-row]');
+    if (!row) return;
+
+    const field = (name: string) =>
+      row.querySelector<HTMLInputElement>(`[data-tier-field="${name}"]`);
+    const sectorInput = field('sector_name');
+    const priceInput = field('price');
+    const currencyInput = field('currency');
+    const notesInput = field('notes');
+    const presaleInput = field('is_presale_price');
+
+    if (sectorInput) sectorInput.value = values.sector_name || '';
+    if (priceInput) priceInput.value = values.price || '';
+    if (currencyInput) {
+      if (values.currency !== undefined) {
+        currencyInput.value = values.currency || '';
+      } else {
+        const rows = getTierRows(container);
+        const last = rows[rows.length - 1];
+        const previousCurrency =
+          last?.querySelector<HTMLInputElement>('[data-tier-field="currency"]')?.value || '';
+        currencyInput.value = previousCurrency;
+      }
+    }
+    if (notesInput) notesInput.value = values.notes || '';
+    if (presaleInput) presaleInput.checked = Boolean(values.is_presale_price);
+
+    row.querySelector('[data-remove-tier]')?.addEventListener('click', () => {
+      row.remove();
+      refreshTierLabels(container);
+    });
+
+    container.append(fragment);
+    refreshTierLabels(container);
+  }
+
+  interface TierPayload {
+    sector_name: string;
+    price: string;
+    currency: string;
+    is_presale_price: boolean;
+    notes: string;
+    sort_order: number;
+  }
+
+  function collectTiers(container: HTMLElement = tiersList): TierPayload[] {
+    return getTierRows(container).map((row, index) => {
+      const value = (name: string) =>
+        row.querySelector<HTMLInputElement>(`[data-tier-field="${name}"]`)?.value.trim() || '';
+      return {
+        sector_name: value('sector_name'),
+        price: value('price'),
+        currency: value('currency').toUpperCase(),
+        is_presale_price:
+          row.querySelector<HTMLInputElement>('[data-tier-field="is_presale_price"]')?.checked ||
+          false,
+        notes: value('notes'),
+        sort_order: index + 1,
+      };
+    });
+  }
+
+  function toTierPayload(tier: TierPayload): Record<string, unknown> {
+    const item: Record<string, unknown> = {
+      sector_name: tier.sector_name,
+      price: tier.price,
+      currency: tier.currency,
+      is_presale_price: tier.is_presale_price,
+      sort_order: tier.sort_order,
+    };
+    if (tier.notes) item.notes = tier.notes;
+    return item;
+  }
+
+  function validateTiers(tiers: TierPayload[], errors: Record<string, string>) {
+    if (tiers.length === 0) {
+      errors.ticket_tiers = 'Agrega al menos un sector de precios.';
+    }
+    tiers.forEach((tier, index) => {
+      if (!tier.sector_name) {
+        errors[`ticket_tiers[${index}].sector_name`] = 'Obligatorio.';
+      }
+      if (!/^\d{1,10}(\.\d{1,2})?$/.test(tier.price)) {
+        errors[`ticket_tiers[${index}].price`] =
+          'Usa un decimal válido con hasta 2 decimales (ej. 350.00).';
+      }
+      if (!/^[A-Z]{3}$/.test(tier.currency)) {
+        errors[`ticket_tiers[${index}].currency`] = 'Código ISO de 3 letras (ej. BOB).';
+      }
+    });
+  }
+
+  // ---------- Formulario de evento: errores ----------
+  function clearFormErrors() {
+    eventForm.querySelectorAll<HTMLElement>('[data-error-for]').forEach((el) => {
+      el.textContent = '';
+    });
+    Object.values(fieldInputs).forEach((input) => input.removeAttribute('aria-invalid'));
+    tiersList.querySelectorAll<HTMLElement>('[data-tier-error]').forEach((el) => {
+      el.textContent = '';
+    });
+    tiersList.querySelectorAll<HTMLElement>('[data-tier-field]').forEach((el) => {
+      el.removeAttribute('aria-invalid');
+    });
+    clearSongErrors();
+  }
+
+  function applyFieldErrors(fields: Record<string, string>) {
+    for (const [key, message] of Object.entries(fields)) {
+      const tierMatch = /^ticket_tiers\[(\d+)\]\.([A-Za-z_]+)$/.exec(key);
+      if (tierMatch) {
+        const row = getTierRows()[Number(tierMatch[1])];
+        const prop = tierMatch[2];
+        const errorEl = row?.querySelector<HTMLElement>(`[data-tier-error="${prop}"]`);
+        const input = row?.querySelector<HTMLElement>(`[data-tier-field="${prop}"]`);
+        if (errorEl) errorEl.textContent = message;
+        if (input) input.setAttribute('aria-invalid', 'true');
+        continue;
+      }
+      const songMatch = /^setlist\.songs\[(\d+)\]\.(title|album)$/.exec(key);
+      if (songMatch) {
+        const row = getSongRows()[Number(songMatch[1])];
+        const prop = songMatch[2];
+        const errorEl = row?.querySelector<HTMLElement>(`[data-song-error="${prop}"]`);
+        const input = row?.querySelector<HTMLElement>(`[data-song-field="${prop}"]`);
+        if (errorEl) errorEl.textContent = message;
+        if (input) input.setAttribute('aria-invalid', 'true');
+        continue;
+      }
+      const errorEl = eventForm.querySelector<HTMLElement>(`[data-error-for="${key}"]`);
+      if (errorEl) errorEl.textContent = message;
+      const input = fieldInputs[key];
+      if (input) input.setAttribute('aria-invalid', 'true');
+    }
+  }
+
+  // ---------- Formulario de evento: estado ----------
+  let editingSlug = '';
+  let loadedArtistName = '';
+  let setlistDirty = false;
+
+  function setFormMode(editing: boolean) {
+    eventFormTitle.textContent = editing ? 'Editar evento' : 'Nuevo evento';
+    formModeBadge.textContent = editing ? 'Editando' : 'Nuevo';
+    formModeBadge.className = `badge ${editing ? 'status-presale' : 'status-announced'}`;
+    editingBanner.hidden = !editing;
+    if (editing) {
+      editingInfo.textContent = `${editingSlug} (ID ${eventIdInput.value})`;
+      editingViewLink.href = `/eventos/${editingSlug}`;
+      editingViewLink.hidden = false;
+    }
+  }
+
+  function setLoadMessage(text: string, kind: 'ok' | 'error' | '' = '') {
+    loadMessage.textContent = text;
+    loadMessage.classList.toggle('is-error', kind === 'error');
+    loadMessage.classList.toggle('is-ok', kind === 'ok');
+  }
+
+  function ensureCountryOption(code: string) {
+    const upper = code.toUpperCase();
+    const exists = Array.from(countrySelect.options).some((option) => option.value === upper);
+    if (!exists) {
+      const option = document.createElement('option');
+      option.value = upper;
+      option.textContent = upper;
+      countrySelect.append(option);
+    }
+    countrySelect.value = upper;
+  }
+
+  function resetEventForm() {
+    eventForm.reset();
+    clearFormErrors();
+    hideAlert(eventAlert);
+    eventViewLink.hidden = true;
+    eventIdInput.value = '';
+    editingSlug = '';
+    loadedArtistName = '';
+    setlistDirty = false;
+    setlistConfirmedInput.checked = false;
+    setlistList.replaceChildren();
+    setImagePreview('', evArtistImagePreview, evArtistImagePreviewImg);
+    tzInput.value = 'America/La_Paz';
+    countrySelect.value = 'BO';
+    statusSelect.value = 'ON_SALE';
+    tiersList.replaceChildren();
+    addTier();
+    setFormMode(false);
+    setLoadMessage('');
+  }
+
+  function loadIntoForm(event: EventDetail) {
+    clearFormErrors();
+    hideAlert(eventAlert);
+
+    eventIdInput.value = event.id;
+    editingSlug = event.slug;
+
+    const tz = event.venue.city.timezone || 'America/La_Paz';
+    titleInput.value = event.title;
+    slugInput.value = event.slug;
+    tourInput.value = event.tour_name || '';
+    statusSelect.value = event.status;
+    tzInput.value = tz;
+    eventDateInput.value = toZonedInputValue(event.event_date, tz);
+    doorsInput.value = event.doors_open_time || '';
+    presaleDateInput.value = toZonedInputValue(event.presale_date, tz);
+    presaleBankInput.value = event.presale_bank || '';
+    generalSaleInput.value = toZonedInputValue(event.general_sale_date, tz);
+    platformInput.value = event.ticketing_platform || '';
+    ticketUrlInput.value = event.ticket_url || '';
+    seatmapInput.value = event.seatmap_image_url || '';
+
+    evArtistNameInput.value = event.artist.name;
+    evArtistImageInput.value = event.artist.image_url || '';
+    evArtistGenreInput.value = event.artist.genre || '';
+    evArtistBioInput.value = event.artist.bio_es || '';
+    loadedArtistName = event.artist.name;
+    setImagePreview(evArtistImageInput.value, evArtistImagePreview, evArtistImagePreviewImg);
+
+    setlistDirty = false;
+    setlistConfirmedInput.checked = Boolean(event.setlist?.is_confirmed);
+    renderSetlist(event.setlist || null);
+
+    venueNameInput.value = event.venue.name;
+    venueAddressInput.value = event.venue.address || '';
+    capacityInput.value = event.venue.capacity ? String(event.venue.capacity) : '';
+    cityNameInput.value = event.venue.city.name;
+    ensureCountryOption(event.venue.city.country_code);
+
+    tiersList.replaceChildren();
+    const sortedTiers = [...event.ticket_tiers].sort((a, b) => a.sort_order - b.sort_order);
+    for (const tier of sortedTiers) {
+      addTier({
+        sector_name: tier.sector_name,
+        price: tier.price,
+        currency: tier.currency,
+        is_presale_price: tier.is_presale_price,
+        notes: tier.notes || '',
+      });
+    }
+    if (sortedTiers.length === 0) addTier();
+
+    setFormMode(true);
+  }
+
+  function normalizeSlug(raw: string): string {
+    let value = raw.trim();
+    try {
+      value = decodeURIComponent(value);
+    } catch {
+      // Si no es un URI válido, se usa tal cual.
+    }
+    if (value.includes('/')) {
+      const clean = value.split(/[?#]/)[0];
+      const parts = clean.split('/').filter(Boolean);
+      value = parts[parts.length - 1] || '';
+    }
+    return value.toLowerCase();
+  }
+
+  async function loadEventBySlug(raw: string) {
+    const slug = normalizeSlug(raw);
+    if (!slug) {
+      setLoadMessage('Ingresa el slug o la URL del evento.', 'error');
+      loadSlugInput.focus();
+      return;
+    }
+
+    setLoadMessage('Buscando evento…');
+    loadBtn.disabled = true;
+    loadBtn.textContent = 'Cargando…';
+
+    try {
+      const response = await fetchWithTimeout(`${apiBase}/events/${encodeURIComponent(slug)}`, {
+        headers: { Accept: 'application/json' },
+      });
+      let payload: any = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        const message =
+          response.status === 404
+            ? `No encontramos un evento con el slug "${slug}".`
+            : payload?.error?.message || `La API respondió con error ${response.status}.`;
+        setLoadMessage(message, 'error');
+        return;
+      }
+
+      const detail = payload?.data as EventDetail | undefined;
+      if (!detail) {
+        setLoadMessage('La API no devolvió los datos del evento.', 'error');
+        return;
+      }
+
+      loadIntoForm(detail);
+      loadSlugInput.value = detail.slug;
+      setLoadMessage(`Evento cargado: ${detail.title}`, 'ok');
+      setAlert(
+        eventAlert,
+        'info',
+        'Evento cargado para edición',
+        `Editando "${detail.title}". Modifica los campos y guarda los cambios.`,
+      );
+    } catch {
+      setLoadMessage(
+        'No se pudo conectar con la API de LatamWhere. Revisa tu conexión e intenta nuevamente.',
+        'error',
+      );
+    } finally {
+      loadBtn.disabled = false;
+      loadBtn.textContent = 'Cargar evento';
+    }
+  }
+
+  async function saveEvent(submitEvent: SubmitEvent) {
+    submitEvent.preventDefault();
+    hideAlert(eventAlert);
+    clearFormErrors();
+
+    const tz = tzInput.value.trim();
+    const country = countrySelect.value;
+    const title = titleInput.value.trim();
+    const slug = slugInput.value.trim().toLowerCase();
+    const artistName = evArtistNameInput.value.trim();
+    const artistImage = evArtistImageInput.value.trim();
+    const artistGenre = evArtistGenreInput.value.trim();
+    const artistBio = evArtistBioInput.value.trim();
+    const setlistConfirmed = setlistConfirmedInput.checked;
+    const songs = collectSongs();
+    const venueName = venueNameInput.value.trim();
+    const venueAddress = venueAddressInput.value.trim();
+    const cityName = cityNameInput.value.trim();
+    const doors = doorsInput.value.trim();
+
+    const eventDateIso = eventDateInput.value
+      ? fromZonedInputValue(eventDateInput.value, tz)
+      : null;
+    const presaleIso = presaleDateInput.value
+      ? fromZonedInputValue(presaleDateInput.value, tz)
+      : null;
+    const generalSaleIso = generalSaleInput.value
+      ? fromZonedInputValue(generalSaleInput.value, tz)
+      : null;
+
+    const localErrors: Record<string, string> = {};
+
+    if (!title) localErrors.title = 'El título es obligatorio.';
+    if (slug) {
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+        localErrors.slug = 'Solo minúsculas, números y guiones simples.';
+      } else if (slug.length > 180) {
+        localErrors.slug = 'Máximo 180 caracteres.';
+      }
+    }
+    if (!eventDateIso) localErrors.event_date = 'Indica la fecha y hora del evento.';
+    if (!tz) localErrors['city.timezone'] = 'Obligatorio (ej. America/La_Paz).';
+    if (doors && !/^([01]\d|2[0-3]):[0-5]\d$/.test(doors)) {
+      localErrors.doors_open_time = 'Usa formato HH:MM de 24 horas (ej. 18:00).';
+    }
+    if (presaleDateInput.value && !presaleIso) {
+      localErrors.presale_date = 'Indica una fecha y hora válidas.';
+    }
+    if (generalSaleInput.value && !generalSaleIso) {
+      localErrors.general_sale_date = 'Indica una fecha y hora válidas.';
+    }
+    if (!artistName) localErrors['artist.name'] = 'Indica el artista o banda.';
+    if (artistImage && (artistImage.length > 2048 || !HTTP_URL_PATTERN.test(artistImage))) {
+      localErrors['artist.image_url'] = 'Debe ser una URL http(s) válida (máx. 2048 caracteres).';
+    }
+    if ([...artistGenre].length > 100) localErrors['artist.genre'] = 'Máximo 100 caracteres.';
+    if ([...artistBio].length > 4000) localErrors['artist.bio_es'] = 'Máximo 4000 caracteres.';
+    if (setlistDirty) {
+      if (songs.length > 50) {
+        localErrors['setlist.songs'] = 'Máximo 50 canciones por setlist.';
+      }
+      songs.forEach((song, index) => {
+        if (!song.title) {
+          localErrors[`setlist.songs[${index}].title`] = 'El título de la canción es obligatorio.';
+        } else if ([...song.title].length > 255) {
+          localErrors[`setlist.songs[${index}].title`] = 'Máximo 255 caracteres.';
+        }
+        if ([...song.album].length > 255) {
+          localErrors[`setlist.songs[${index}].album`] = 'Máximo 255 caracteres.';
+        }
+      });
+    }
+    if (!venueName) localErrors['venue.name'] = 'Indica el recinto.';
+    if (!cityName) localErrors['city.name'] = 'Indica la ciudad.';
+    if (!country) localErrors['city.country_code'] = 'Selecciona el país.';
+
+    const capacityRaw = capacityInput.value.trim();
+    let capacity: number | null = null;
+    if (capacityRaw) {
+      const parsed = Number(capacityRaw);
+      if (!/^\d+$/.test(capacityRaw) || !Number.isFinite(parsed) || parsed <= 0) {
+        localErrors['venue.capacity'] = 'Debe ser un número entero mayor que 0.';
+      } else {
+        capacity = parsed;
+      }
+    }
+
+    const tiers = collectTiers();
+    if (tiers.length === 0) {
+      localErrors.ticket_tiers = 'Agrega al menos un sector de precios.';
+    }
+    tiers.forEach((tier, index) => {
+      if (!tier.sector_name) {
+        localErrors[`ticket_tiers[${index}].sector_name`] = 'Obligatorio.';
+      }
+      if (!/^\d{1,10}(\.\d{1,2})?$/.test(tier.price)) {
+        localErrors[`ticket_tiers[${index}].price`] =
+          'Usa un decimal válido con hasta 2 decimales (ej. 350.00).';
+      }
+      if (!/^[A-Z]{3}$/.test(tier.currency)) {
+        localErrors[`ticket_tiers[${index}].currency`] =
+          'Código ISO de 3 letras (ej. BOB).';
+      }
+    });
+
+    if (Object.keys(localErrors).length > 0) {
+      applyFieldErrors(localErrors);
+      setAlert(
+        eventAlert,
+        'error',
+        'Revisa los campos marcados',
+        'Hay datos faltantes o con formato inválido antes de guardar.',
+      );
+      focusAlert(eventAlert);
+      return;
+    }
+
+    const isEditing = Boolean(eventIdInput.value.trim());
+
+    const venuePayload: Record<string, unknown> = { name: venueName };
+    if (venueAddress) venuePayload.address = venueAddress;
+    if (capacity !== null) venuePayload.capacity = capacity;
+
+    // Perfil del artista: si el artista cambió respecto al evento cargado no se
+    // envían campos vacíos para no borrar datos de otro artista. Si no hay
+    // cambios, el backend no marca los campos como manuales.
+    const profileSameArtist =
+      !isEditing ||
+      !loadedArtistName ||
+      artistName.toLowerCase() === loadedArtistName.toLowerCase();
+    const artistPayload: Record<string, unknown> = { name: artistName };
+    if (isEditing && profileSameArtist) {
+      artistPayload.image_url = artistImage;
+      artistPayload.genre = artistGenre;
+      artistPayload.bio_es = artistBio;
+    } else {
+      if (artistImage) artistPayload.image_url = artistImage;
+      if (artistGenre) artistPayload.genre = artistGenre;
+      if (artistBio) artistPayload.bio_es = artistBio;
+    }
+
+    const payload: Record<string, unknown> = {
+      title,
+      status: statusSelect.value,
+      event_date: eventDateIso as string,
+      artist: artistPayload,
+      venue: venuePayload,
+      city: { name: cityName, country_code: country, timezone: tz },
+      ticket_tiers: tiers.map(toTierPayload),
+    };
+
+    // El setlist solo se envía si se tocó en el formulario; si no, el backend
+    // conserva el existente (referencial compartido o confirmado de esta fecha).
+    if (setlistDirty) {
+      payload.setlist = {
+        is_confirmed: setlistConfirmed,
+        songs: songs.map((song) => {
+          const item: Record<string, unknown> = { title: song.title };
+          if (song.album) item.album = song.album;
+          return item;
+        }),
+      };
+    }
+
+    if (isEditing) payload.id = eventIdInput.value.trim();
+    if (slug) payload.slug = slug;
+
+    const tour = tourInput.value.trim();
+    if (tour) payload.tour_name = tour;
+    if (doors) payload.doors_open_time = doors;
+    if (presaleIso) payload.presale_date = presaleIso;
+    const presaleBank = presaleBankInput.value.trim();
+    if (presaleBank) payload.presale_bank = presaleBank;
+    if (generalSaleIso) payload.general_sale_date = generalSaleIso;
+    const platform = platformInput.value.trim();
+    if (platform) payload.ticketing_platform = platform;
+    const ticketUrl = ticketUrlInput.value.trim();
+    if (ticketUrl) payload.ticket_url = ticketUrl;
+    const seatmap = seatmapInput.value.trim();
+    if (seatmap) payload.seatmap_image_url = seatmap;
+
+    eventSubmitBtn.disabled = true;
+    eventSubmitBtn.textContent = 'Guardando…';
+
+    try {
+      const result = await adminFetch<{ data: AdminEventDetail }>('/admin/events', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      const detail = result.data;
+
+      eventIdInput.value = detail.id;
+      editingSlug = detail.slug;
+      slugInput.value = detail.slug;
+      loadSlugInput.value = detail.slug;
+      setFormMode(true);
+
+      // Refrescar el perfil del artista y el setlist con lo que devolvió la API.
+      evArtistNameInput.value = detail.artist.name;
+      evArtistImageInput.value = detail.artist.image_url || '';
+      evArtistGenreInput.value = detail.artist.genre || '';
+      evArtistBioInput.value = detail.artist.bio_es || '';
+      loadedArtistName = detail.artist.name;
+      setImagePreview(evArtistImageInput.value, evArtistImagePreview, evArtistImagePreviewImg);
+      setlistDirty = false;
+      setlistConfirmedInput.checked = Boolean(detail.setlist?.is_confirmed);
+      renderSetlist(detail.setlist || null);
+
+      const baseMessage = `"${detail.title}" se guardó como verificado manualmente. Los cambios ya están disponibles en la ficha pública.`;
+      const successMessage = detail.artist_enrich_queued
+        ? `${baseMessage} El artista es nuevo: su foto, género, enlaces y setlist se están completando automáticamente; vuelve a abrir la ficha en unos segundos para verlos.`
+        : baseMessage;
+      setAlert(
+        eventAlert,
+        'success',
+        isEditing ? 'Evento actualizado' : 'Evento creado',
+        successMessage,
+      );
+      eventViewLink.href = `/eventos/${detail.slug}`;
+      eventViewLink.hidden = false;
+      focusAlert(eventAlert);
+      void loadEvents(eventsOffset);
+    } catch (error) {
+      if (error instanceof HttpError) {
+        if (error.status === 401) {
+          handleUnauthorized();
+          return;
+        }
+        if (error.fields) applyFieldErrors(error.fields);
+        const hasFields = error.fields && Object.keys(error.fields).length > 0;
+        setAlert(
+          eventAlert,
+          'error',
+          'No se pudo guardar el evento',
+          `${error.message}${hasFields ? ' Revisa los campos marcados.' : ''}`,
+        );
+        focusAlert(eventAlert);
+      } else {
+        setAlert(
+          eventAlert,
+          'error',
+          'No se pudo guardar el evento',
+          'Ocurrió un error inesperado al guardar.',
+        );
+        focusAlert(eventAlert);
+      }
+    } finally {
+      eventSubmitBtn.disabled = false;
+      eventSubmitBtn.textContent = eventIdInput.value.trim()
+        ? 'Guardar cambios'
+        : 'Crear evento';
+    }
+  }
+
+  // ---------- Listado de eventos ----------
+  let eventsOffset = 0;
+  let eventsTotal = 0;
+  let eventsItems: AdminEventSummary[] = [];
+  let eventsRequestSeq = 0;
+  let priceEditingId = '';
+
+  function eventsEmptyCopy(): { title: string; text: string } {
+    const filter = eventsFilterSelect.value;
+    const q = eventsQInput.value.trim();
+    if (q) {
+      return {
+        title: 'Sin resultados para la búsqueda',
+        text: `No hay eventos que coincidan con "${q}". Prueba con otro término o cambia la vista.`,
+      };
+    }
+    if (filter === 'deleted') {
+      return {
+        title: 'No hay eventos eliminados',
+        text: 'Los eventos que elimines desde este panel aparecerán aquí para poder restaurarlos mientras no se cumpla la purga física.',
+      };
+    }
+    if (filter === 'finalized') {
+      return {
+        title: 'No hay eventos finalizados',
+        text: 'Los eventos pasados se muestran como Finalizado durante el plazo configurado antes de pasar a Eliminados.',
+      };
+    }
+    if (filter === 'cancelled') {
+      return {
+        title: 'No hay eventos cancelados',
+        text: 'Los eventos cancelados por los proveedores o marcados manualmente aparecerán aquí.',
+      };
+    }
+    return {
+      title: 'No hay eventos en esta vista',
+      text: 'Prueba con otra búsqueda o cambia los filtros.',
+    };
+  }
+
+  function renderEventCard(ev: AdminEventSummary): HTMLElement {
+    const card = el('article', `event-card${ev.deleted_at ? ' event-card--deleted' : ''}`);
+
+    const head = el('div', 'event-card__head');
+    const meta = statusMeta(ev.status);
+    head.append(el('span', `badge ${meta.className}`, meta.label));
+    if (ev.verified_manually) {
+      head.append(el('span', 'badge event-badge--verified', 'Verificado manualmente'));
+    }
+    if (ev.deleted_at) {
+      head.append(el('span', 'badge status-cancelled', 'Eliminado'));
+    }
+    if (ev.tiers_count === 0) {
+      head.append(el('span', 'badge event-badge--warn', 'Sin precios'));
+    }
+    head.append(el('span', 'event-card__date', formatDateTime(ev.event_date, ev.venue.city.timezone)));
+
+    const title = el('h3', 'event-card__title', ev.title);
+    const details = el(
+      'p',
+      'event-card__meta',
+      `${ev.artist.name} · ${ev.venue.name}, ${ev.venue.city.name}, ${countryName(ev.venue.city.country_code)}`,
+    );
+
+    const metaRow = el('div', 'event-card__meta');
+    metaRow.append(
+      el(
+        'span',
+        '',
+        ev.price_from
+          ? `Desde ${formatMoney(ev.price_from.amount, ev.price_from.currency)}`
+          : 'Sin precio de referencia',
+      ),
+    );
+    metaRow.append(
+      el('span', '', `${ev.tiers_count} ${ev.tiers_count === 1 ? 'sector' : 'sectores'}`),
+    );
+    if (ev.external_id) metaRow.append(el('code', '', ev.external_id));
+    if (ev.deleted_at) metaRow.append(el('span', '', `Eliminado: ${formatLocal(ev.deleted_at)}`));
+
+    const actions = el('div', 'event-card__actions');
+
+    const editBtn = el('button', 'btn btn-outline btn-sm', 'Editar ficha');
+    editBtn.type = 'button';
+    editBtn.addEventListener('click', () => void editEventFromList(ev.id, 'form', editBtn));
+
+    const priceBtn = el('button', 'btn btn-outline btn-sm', 'Editar precios');
+    priceBtn.type = 'button';
+    priceBtn.addEventListener('click', () => void editEventFromList(ev.id, 'prices', priceBtn));
+
+    const view = el('a', 'btn btn-outline btn-sm', 'Ver ficha');
+    view.href = `/eventos/${encodeURIComponent(ev.slug)}`;
+    view.target = '_blank';
+    view.rel = 'noopener noreferrer';
+
+    actions.append(editBtn, priceBtn, view);
+
+    if (ev.deleted_at) {
+      const restoreBtn = el('button', 'btn btn-dark btn-sm', 'Restaurar');
+      restoreBtn.type = 'button';
+      restoreBtn.addEventListener('click', () => void restoreEventFromList(ev, restoreBtn));
+      actions.append(restoreBtn);
+    } else {
+      const deleteBtn = el('button', 'btn btn-danger btn-sm', 'Eliminar');
+      deleteBtn.type = 'button';
+      deleteBtn.addEventListener('click', () => void deleteEventFromList(ev, deleteBtn));
+      actions.append(deleteBtn);
+    }
+
+    card.append(head, title, details, metaRow, actions);
+    return card;
+  }
+
+  function renderEvents() {
+    eventsList.replaceChildren();
+    const filterLabel = EVENT_FILTER_LABELS[eventsFilterSelect.value] || 'Todos';
+
+    if (eventsItems.length === 0) {
+      eventsEmpty.hidden = false;
+      const copy = eventsEmptyCopy();
+      eventsEmptyTitle.textContent = copy.title;
+      eventsEmptyText.textContent = copy.text;
+      eventsPagination.hidden = true;
+      eventsSummary.textContent = `0 eventos · ${filterLabel}`;
+      return;
+    }
+
+    eventsEmpty.hidden = true;
+    const fragment = document.createDocumentFragment();
+    for (const ev of eventsItems) fragment.append(renderEventCard(ev));
+    eventsList.append(fragment);
+
+    const from = eventsOffset + 1;
+    const to = eventsOffset + eventsItems.length;
+    eventsSummary.textContent = `Mostrando ${from}–${to} de ${eventsTotal} eventos · ${filterLabel}`;
+
+    eventsPagination.hidden = eventsTotal <= EVENTS_LIMIT;
+    eventsPrev.disabled = eventsOffset <= 0;
+    eventsNext.disabled = eventsOffset + eventsItems.length >= eventsTotal;
+    eventsRange.textContent = `${from}–${to} de ${eventsTotal}`;
+  }
+
+  async function loadEvents(offset = 0) {
+    const seq = ++eventsRequestSeq;
+    eventsOffset = Math.max(0, offset);
+    const filter = eventsFilterSelect.value || 'upcoming';
+
+    eventsSummary.textContent = 'Cargando eventos…';
+    eventsRefreshBtn.disabled = true;
+
+    try {
+      const query = new URLSearchParams({
+        limit: String(EVENTS_LIMIT),
+        offset: String(eventsOffset),
+        filter,
+      });
+      const q = eventsQInput.value.trim();
+      if (q) query.set('q', q);
+      if (eventsVerifiedSelect.value) query.set('verified', eventsVerifiedSelect.value);
+      if (eventsPricesSelect.value) query.set('has_prices', eventsPricesSelect.value);
+
+      const response = await adminFetch<ListResponse<AdminEventSummary>>(
+        `/admin/events?${query.toString()}`,
+      );
+      if (seq !== eventsRequestSeq) return;
+
+      eventsItems = response.data || [];
+      eventsTotal = response.meta.total;
+      eventsOffset = response.meta.offset;
+
+      if (eventsItems.length === 0 && eventsTotal > 0 && eventsOffset >= eventsTotal) {
+        const lastPageOffset = Math.max(
+          0,
+          Math.floor((eventsTotal - 1) / EVENTS_LIMIT) * EVENTS_LIMIT,
+        );
+        await loadEvents(lastPageOffset);
+        return;
+      }
+
+      renderEvents();
+    } catch (error) {
+      if (seq !== eventsRequestSeq) return;
+      eventsItems = [];
+      eventsTotal = 0;
+      eventsList.replaceChildren();
+      eventsEmpty.hidden = true;
+      eventsPagination.hidden = true;
+      if (error instanceof HttpError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      const message = error instanceof Error ? error.message : 'Error inesperado al cargar.';
+      setAlert(eventsAlert, 'error', 'No se pudieron cargar los eventos', message);
+      eventsSummary.textContent = 'No se pudieron cargar los eventos.';
+    } finally {
+      if (seq === eventsRequestSeq) eventsRefreshBtn.disabled = false;
+    }
+  }
+
+  async function fetchAdminEvent(id: string): Promise<AdminEventDetail> {
+    const response = await adminFetch<{ data: AdminEventDetail }>(
+      `/admin/events/${encodeURIComponent(id)}`,
+    );
+    if (!response.data) {
+      throw new HttpError(500, 'La API no devolvió los datos del evento.');
+    }
+    return response.data;
+  }
+
+  async function editEventFromList(
+    id: string,
+    target: 'form' | 'prices',
+    button: HTMLButtonElement,
+  ) {
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Cargando…';
+    hideAlert(eventsAlert);
+
+    try {
+      const detail = await fetchAdminEvent(id);
+      if (target === 'prices') {
+        openPriceEditor(detail);
+      } else {
+        loadIntoForm(detail);
+        loadSlugInput.value = detail.slug;
+        setLoadMessage(`Evento cargado: ${detail.title}`, 'ok');
+        setAlert(
+          eventAlert,
+          'info',
+          'Evento cargado para edición',
+          `Editando "${detail.title}". Modifica los campos y guarda los cambios.`,
+        );
+        eventForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      setAlert(
+        eventsAlert,
+        'error',
+        'No se pudo cargar el evento',
+        error instanceof Error ? error.message : 'Error inesperado al cargar el evento.',
+      );
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
+
+  async function deleteEventFromList(ev: AdminEventSummary, button: HTMLButtonElement) {
+    const confirmed = window.confirm(
+      `¿Eliminar "${ev.title}"?\n\nDejará de mostrarse en la API y en la ficha pública (404) y el worker no lo volverá a crear. Podrás restaurarlo desde la vista "Eliminados" antes de que se purgue físicamente.`,
+    );
+    if (!confirmed) return;
+
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Eliminando…';
+    hideAlert(eventsAlert);
+
+    try {
+      await adminFetch<{ data: AdminEventDetail }>(
+        `/admin/events/${encodeURIComponent(ev.id)}`,
+        { method: 'DELETE' },
+      );
+      if (priceEditingId === ev.id) closePriceEditor();
+      setAlert(
+        eventsAlert,
+        'success',
+        'Evento eliminado',
+        `"${ev.title}" quedó eliminado lógicamente. Puedes restaurarlo desde la vista Eliminados.`,
+      );
+      await loadEvents(eventsOffset);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      setAlert(
+        eventsAlert,
+        'error',
+        'No se pudo eliminar el evento',
+        error instanceof Error ? error.message : 'Error inesperado al eliminar.',
+      );
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
+
+  async function restoreEventFromList(ev: AdminEventSummary, button: HTMLButtonElement) {
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Restaurando…';
+    hideAlert(eventsAlert);
+
+    try {
+      await adminFetch<{ data: AdminEventDetail }>(
+        `/admin/events/${encodeURIComponent(ev.id)}/restore`,
+        { method: 'POST' },
+      );
+      setAlert(
+        eventsAlert,
+        'success',
+        'Evento restaurado',
+        `"${ev.title}" volvió a estar activo y visible en la API.`,
+      );
+      await loadEvents(eventsOffset);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      setAlert(
+        eventsAlert,
+        'error',
+        'No se pudo restaurar el evento',
+        error instanceof Error ? error.message : 'Error inesperado al restaurar.',
+      );
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
+
+  // ---------- Editor de precios ----------
+  function clearPriceErrors() {
+    priceTiersList.querySelectorAll<HTMLElement>('[data-tier-error]').forEach((node) => {
+      node.textContent = '';
+    });
+    priceTiersList.querySelectorAll<HTMLElement>('[data-tier-field]').forEach((node) => {
+      node.removeAttribute('aria-invalid');
+    });
+    priceEditor.querySelectorAll<HTMLElement>('[data-error-for]').forEach((node) => {
+      node.textContent = '';
+    });
+  }
+
+  function applyPriceErrors(fields: Record<string, string>) {
+    for (const [key, message] of Object.entries(fields)) {
+      const tierMatch = /^ticket_tiers\[(\d+)\]\.([A-Za-z_]+)$/.exec(key);
+      if (tierMatch) {
+        const row = getTierRows(priceTiersList)[Number(tierMatch[1])];
+        const prop = tierMatch[2];
+        const errorEl = row?.querySelector<HTMLElement>(`[data-tier-error="${prop}"]`);
+        const input = row?.querySelector<HTMLElement>(`[data-tier-field="${prop}"]`);
+        if (errorEl) errorEl.textContent = message;
+        if (input) input.setAttribute('aria-invalid', 'true');
+        continue;
+      }
+      if (key === 'ticket_tiers') {
+        const errorEl = priceEditor.querySelector<HTMLElement>(
+          '[data-error-for="price_ticket_tiers"]',
+        );
+        if (errorEl) errorEl.textContent = message;
+        continue;
+      }
+      const errorEl = priceEditor.querySelector<HTMLElement>(`[data-error-for="${key}"]`);
+      if (errorEl) errorEl.textContent = message;
+    }
+  }
+
+  function openPriceEditor(detail: AdminEventDetail) {
+    priceEditingId = detail.id;
+    hideAlert(priceEditorAlert);
+    clearPriceErrors();
+
+    priceEditorTitle.textContent = `Precios · ${detail.title}`;
+    priceEditorHint.textContent = `${detail.artist.name} · ${detail.venue.name}, ${detail.venue.city.name} · ${formatDateTime(detail.event_date, detail.venue.city.timezone)}. Guardar reemplaza todos los sectores actuales.`;
+
+    priceTiersList.replaceChildren();
+    const sorted = [...detail.ticket_tiers].sort((a, b) => a.sort_order - b.sort_order);
+    for (const tier of sorted) {
+      addTier(
+        {
+          sector_name: tier.sector_name,
+          price: tier.price,
+          currency: tier.currency,
+          is_presale_price: tier.is_presale_price,
+          notes: tier.notes || '',
+        },
+        priceTiersList,
+      );
+    }
+    if (sorted.length === 0) addTier({}, priceTiersList);
+
+    priceEditor.hidden = false;
+    priceEditor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function closePriceEditor() {
+    priceEditingId = '';
+    priceEditor.hidden = true;
+    hideAlert(priceEditorAlert);
+    clearPriceErrors();
+    priceTiersList.replaceChildren();
+  }
+
+  async function savePrices() {
+    const id = priceEditingId;
+    if (!id) return;
+
+    hideAlert(priceEditorAlert);
+    clearPriceErrors();
+
+    const tiers = collectTiers(priceTiersList);
+    const localErrors: Record<string, string> = {};
+    validateTiers(tiers, localErrors);
+    if (Object.keys(localErrors).length > 0) {
+      applyPriceErrors(localErrors);
+      setAlert(
+        priceEditorAlert,
+        'error',
+        'Revisa los sectores marcados',
+        'Hay datos faltantes o con formato inválido antes de guardar.',
+      );
+      focusAlert(priceEditorAlert);
+      return;
+    }
+
+    priceSaveBtn.disabled = true;
+    priceSaveBtn.textContent = 'Guardando…';
+
+    try {
+      const result = await adminFetch<{ data: AdminEventDetail }>(
+        `/admin/events/${encodeURIComponent(id)}/tiers`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ ticket_tiers: tiers.map(toTierPayload) }),
+        },
+      );
+      const detail = result.data;
+
+      if (priceEditingId === id) {
+        priceEditingId = detail.id;
+        priceEditorTitle.textContent = `Precios · ${detail.title}`;
+      }
+
+      setAlert(
+        priceEditorAlert,
+        'success',
+        'Precios actualizados',
+        `Se guardaron ${tiers.length} ${tiers.length === 1 ? 'sector' : 'sectores'} para "${detail.title}". El evento quedó marcado como verificado manualmente.`,
+      );
+      focusAlert(priceEditorAlert);
+      await loadEvents(eventsOffset);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      if (error instanceof HttpError && error.fields) applyPriceErrors(error.fields);
+      const hasFields =
+        error instanceof HttpError && error.fields && Object.keys(error.fields).length > 0;
+      setAlert(
+        priceEditorAlert,
+        'error',
+        'No se pudieron guardar los precios',
+        `${error instanceof Error ? error.message : 'Error inesperado al guardar.'}${hasFields ? ' Revisa los campos marcados.' : ''}`,
+      );
+      focusAlert(priceEditorAlert);
+    } finally {
+      priceSaveBtn.disabled = false;
+      priceSaveBtn.textContent = 'Guardar precios';
+    }
+  }
+
+  // ---------- Artistas ----------
+  let artistsOffset = 0;
+  let artistsTotal = 0;
+  let artistsItems: AdminArtistSummary[] = [];
+  let artistsRequestSeq = 0;
+  let artistEditingId = 0;
+
+  function artistFieldLabels(fields: string[] | undefined): string {
+    return (fields || []).map((field) => ARTIST_FIELD_LABELS[field] || field).join(', ');
+  }
+
+  function appendArtistBadges(
+    container: HTMLElement,
+    item: Pick<AdminArtistSummary, 'missing_fields' | 'manual_fields'>,
+  ) {
+    const missing = item.missing_fields || [];
+    const manual = item.manual_fields || [];
+    if (missing.length > 0) {
+      container.append(
+        el('span', 'badge event-badge--warn', `Faltan: ${artistFieldLabels(missing)}`),
+      );
+    } else {
+      container.append(el('span', 'badge event-badge--verified', 'Datos completos'));
+    }
+    if (manual.length > 0) {
+      container.append(
+        el('span', 'badge event-badge--manual', `Manual: ${artistFieldLabels(manual)}`),
+      );
+    }
+  }
+
+  function renderArtistCard(artist: AdminArtistSummary): HTMLElement {
+    const card = el(
+      'article',
+      `event-card artist-card${artistEditingId === artist.id ? ' artist-card--editing' : ''}`,
+    );
+
+    const head = el('div', 'event-card__head');
+    appendArtistBadges(head, artist);
+    head.append(
+      el(
+        'span',
+        'event-card__date',
+        `${artist.events_count} ${artist.events_count === 1 ? 'evento' : 'eventos'}`,
+      ),
+    );
+
+    const title = el('h3', 'event-card__title', artist.name);
+    const meta = el(
+      'p',
+      'event-card__meta',
+      [
+        `/${artist.slug}`,
+        artist.genre || 'Sin género',
+        `${(artist.links || []).length} redes`,
+      ].join(' · '),
+    );
+
+    const actions = el('div', 'event-card__actions');
+    const editBtn = el('button', 'btn btn-outline btn-sm', 'Editar artista');
+    editBtn.type = 'button';
+    editBtn.addEventListener('click', () => void editArtistFromList(artist.id, editBtn));
+
+    const view = el('a', 'btn btn-outline btn-sm', 'Ver ficha');
+    view.href = `/artistas/${encodeURIComponent(artist.slug)}`;
+    view.target = '_blank';
+    view.rel = 'noopener noreferrer';
+
+    actions.append(editBtn, view);
+    card.append(head, title, meta, actions);
+    return card;
+  }
+
+  function renderArtists() {
+    artistsList.replaceChildren();
+
+    if (artistsItems.length === 0) {
+      artistsEmpty.hidden = false;
+      artistsPagination.hidden = true;
+      const q = artistsQInput.value.trim();
+      if (q) {
+        artistsEmptyTitle.textContent = 'Sin resultados para la búsqueda';
+        artistsEmptyText.textContent = `No hay artistas que coincidan con "${q}". Prueba con otro término.`;
+      } else {
+        artistsEmptyTitle.textContent = 'No hay artistas';
+        artistsEmptyText.textContent = 'Cuando existan artistas en la base aparecerán aquí.';
+      }
+      artistsSummary.textContent = '0 artistas';
+      return;
+    }
+
+    artistsEmpty.hidden = true;
+    const fragment = document.createDocumentFragment();
+    for (const artist of artistsItems) fragment.append(renderArtistCard(artist));
+    artistsList.append(fragment);
+
+    const from = artistsOffset + 1;
+    const to = artistsOffset + artistsItems.length;
+    artistsSummary.textContent = `Mostrando ${from}–${to} de ${artistsTotal} ${artistsTotal === 1 ? 'artista' : 'artistas'}`;
+    artistsPagination.hidden = artistsTotal <= ARTISTS_LIMIT;
+    artistsPrev.disabled = artistsOffset <= 0;
+    artistsNext.disabled = artistsOffset + artistsItems.length >= artistsTotal;
+    artistsRange.textContent = `${from}–${to} de ${artistsTotal}`;
+  }
+
+  async function loadArtists(offset = 0) {
+    const seq = ++artistsRequestSeq;
+    artistsOffset = Math.max(0, offset);
+
+    artistsSummary.textContent = 'Cargando artistas…';
+    artistsRefreshBtn.disabled = true;
+
+    try {
+      const query = new URLSearchParams({
+        limit: String(ARTISTS_LIMIT),
+        offset: String(artistsOffset),
+      });
+      const q = artistsQInput.value.trim();
+      if (q) query.set('q', q);
+
+      const response = await adminFetch<ListResponse<AdminArtistSummary>>(
+        `/admin/artists?${query.toString()}`,
+      );
+      if (seq !== artistsRequestSeq) return;
+
+      artistsItems = response.data || [];
+      artistsTotal = response.meta.total;
+      artistsOffset = response.meta.offset;
+
+      if (artistsItems.length === 0 && artistsTotal > 0 && artistsOffset >= artistsTotal) {
+        const lastPageOffset = Math.max(
+          0,
+          Math.floor((artistsTotal - 1) / ARTISTS_LIMIT) * ARTISTS_LIMIT,
+        );
+        await loadArtists(lastPageOffset);
+        return;
+      }
+
+      renderArtists();
+    } catch (error) {
+      if (seq !== artistsRequestSeq) return;
+      artistsItems = [];
+      artistsTotal = 0;
+      artistsList.replaceChildren();
+      artistsEmpty.hidden = true;
+      artistsPagination.hidden = true;
+      if (error instanceof HttpError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      const message = error instanceof Error ? error.message : 'Error inesperado al cargar.';
+      setAlert(artistsAlert, 'error', 'No se pudieron cargar los artistas', message);
+      artistsSummary.textContent = 'No se pudieron cargar los artistas.';
+    } finally {
+      if (seq === artistsRequestSeq) artistsRefreshBtn.disabled = false;
+    }
+  }
+
+  async function fetchAdminArtist(id: number): Promise<AdminArtistDetail> {
+    const response = await adminFetch<{ data: AdminArtistDetail }>(`/admin/artists/${id}`);
+    if (!response.data) {
+      throw new HttpError(500, 'La API no devolvió los datos del artista.');
+    }
+    return response.data;
+  }
+
+  function fillArtistLinkInputs(links: Array<{ platform: string; url: string }> | undefined) {
+    const byPlatform = new Map<string, string>();
+    for (const link of links || []) byPlatform.set(link.platform.toLowerCase(), link.url);
+    for (const platform of ARTIST_LINK_PLATFORMS) {
+      const input = artistLinksList.querySelector<HTMLInputElement>(
+        `[data-artist-link="${platform}"]`,
+      );
+      if (input) input.value = byPlatform.get(platform) || '';
+    }
+  }
+
+  function setArtistEditorBadges(detail: AdminArtistDetail) {
+    artistEditorBadges.replaceChildren();
+    appendArtistBadges(artistEditorBadges, detail);
+  }
+
+  function openArtistEditor(detail: AdminArtistDetail, keepAlert = false) {
+    artistEditingId = detail.id;
+    if (!keepAlert) hideAlert(artistEditorAlert);
+    clearArtistErrors();
+
+    artistEditorTitle.textContent = `Editar artista · ${detail.name}`;
+    artistIdInput.value = String(detail.id);
+    artistNameInput.value = detail.name;
+    artistImageUrlInput.value = detail.image_url || '';
+    artistGenreInput.value = detail.genre || '';
+    artistBioInput.value = detail.bio_es || '';
+    setImagePreview(artistImageUrlInput.value, artistImagePreview, artistImagePreviewImg);
+    fillArtistLinkInputs(detail.links);
+    artistViewLink.href = `/artistas/${encodeURIComponent(detail.slug)}`;
+    setArtistEditorBadges(detail);
+
+    if (detail.setlist) {
+      const count = detail.setlist.songs.length;
+      artistSetlistInfo.textContent = `Setlist actual: ${count} ${count === 1 ? 'canción' : 'canciones'} · ${
+        detail.setlist.is_confirmed
+          ? 'confirmado para una fecha'
+          : 'referencial (compartido por todas las fechas del artista)'
+      }.`;
+    } else {
+      artistSetlistInfo.textContent = 'Sin setlist cargado para este artista.';
+    }
+
+    artistEditor.hidden = false;
+  }
+
+  function closeArtistEditor() {
+    artistEditingId = 0;
+    artistEditor.hidden = true;
+    hideAlert(artistEditorAlert);
+    clearArtistErrors();
+    artistForm.reset();
+    artistIdInput.value = '';
+    renderArtists();
+  }
+
+  async function editArtistFromList(id: number, button: HTMLButtonElement) {
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Cargando…';
+    hideAlert(artistsAlert);
+
+    try {
+      const detail = await fetchAdminArtist(id);
+      openArtistEditor(detail);
+      renderArtists();
+      artistEditor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      setAlert(
+        artistsAlert,
+        'error',
+        'No se pudo cargar el artista',
+        error instanceof Error ? error.message : 'Error inesperado al cargar el artista.',
+      );
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
+
+  async function saveArtist(submitEvent: SubmitEvent) {
+    submitEvent.preventDefault();
+    hideAlert(artistEditorAlert);
+    clearArtistErrors();
+
+    const id = Number(artistIdInput.value);
+    if (!id) return;
+
+    const name = artistNameInput.value.trim();
+    const imageUrl = artistImageUrlInput.value.trim();
+    const genre = artistGenreInput.value.trim();
+    const bio = artistBioInput.value.trim();
+
+    const localErrors: Record<string, string> = {};
+    if (!name) {
+      localErrors.name = 'El nombre es obligatorio.';
+    } else if ([...name].length > 255) {
+      localErrors.name = 'Máximo 255 caracteres.';
+    }
+    if (imageUrl && (imageUrl.length > 2048 || !HTTP_URL_PATTERN.test(imageUrl))) {
+      localErrors.image_url = 'Debe ser una URL http(s) válida (máx. 2048 caracteres).';
+    }
+    if ([...genre].length > 100) localErrors.genre = 'Máximo 100 caracteres.';
+    if ([...bio].length > 4000) localErrors.bio_es = 'Máximo 4000 caracteres.';
+
+    const links: Array<{ platform: string; url: string }> = [];
+    let linksError = '';
+    for (const platform of ARTIST_LINK_PLATFORMS) {
+      const input = artistLinksList.querySelector<HTMLInputElement>(
+        `[data-artist-link="${platform}"]`,
+      );
+      const url = input?.value.trim() || '';
+      if (!url) continue;
+      if (url.length > 2048 || !HTTP_URL_PATTERN.test(url)) {
+        if (!linksError) {
+          linksError = `La URL de ${platform} debe empezar por http:// o https:// (máx. 2048 caracteres).`;
+        }
+        input?.setAttribute('aria-invalid', 'true');
+        continue;
+      }
+      links.push({ platform, url });
+    }
+    if (linksError) localErrors.links = linksError;
+
+    if (Object.keys(localErrors).length > 0) {
+      applyArtistFieldErrors(localErrors);
+      setAlert(
+        artistEditorAlert,
+        'error',
+        'Revisa los campos marcados',
+        'Hay datos faltantes o con formato inválido antes de guardar.',
+      );
+      focusAlert(artistEditorAlert);
+      return;
+    }
+
+    artistSaveBtn.disabled = true;
+    artistSaveBtn.textContent = 'Guardando…';
+
+    try {
+      const result = await adminFetch<{ data: AdminArtistDetail }>(`/admin/artists/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          name,
+          image_url: imageUrl,
+          genre,
+          bio_es: bio,
+          links,
+        }),
+      });
+      const detail = result.data;
+      openArtistEditor(detail, true);
+      setAlert(
+        artistEditorAlert,
+        'success',
+        'Artista actualizado',
+        `Se guardaron los cambios de "${detail.name}". Los campos modificados quedan protegidos frente al enriquecimiento automático.`,
+      );
+      focusAlert(artistEditorAlert);
+      await loadArtists(artistsOffset);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      if (error instanceof HttpError && error.fields) applyArtistFieldErrors(error.fields);
+      const hasFields =
+        error instanceof HttpError && error.fields && Object.keys(error.fields).length > 0;
+      setAlert(
+        artistEditorAlert,
+        'error',
+        'No se pudo guardar el artista',
+        `${error instanceof Error ? error.message : 'Error inesperado al guardar.'}${hasFields ? ' Revisa los campos marcados.' : ''}`,
+      );
+      focusAlert(artistEditorAlert);
+    } finally {
+      artistSaveBtn.disabled = false;
+      artistSaveBtn.textContent = 'Guardar artista';
+    }
+  }
+
+  async function enrichArtist(overwrite: boolean) {
+    const id = artistEditingId;
+    if (!id) return;
+
+    if (overwrite) {
+      const confirmed = window.confirm(
+        '¿Volver a datos automáticos?\n\nSe reemplazarán la foto, el género, las redes y el setlist por los datos de MusicBrainz/Deezer, incluso si los editaste a mano. La biografía no se modifica.',
+      );
+      if (!confirmed) return;
+    }
+
+    hideAlert(artistEditorAlert);
+    clearArtistErrors();
+    artistEnrichBtn.disabled = true;
+    artistResetAutoBtn.disabled = true;
+    setAlert(
+      artistEditorAlert,
+      'info',
+      overwrite ? 'Restaurando datos automáticos' : 'Completando datos faltantes',
+      'Consultando MusicBrainz y Deezer… esto puede tardar unos segundos.',
+    );
+
+    try {
+      const result = await adminFetch<{ data: AdminArtistDetail }>(
+        `/admin/artists/${id}/enrich`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ overwrite }),
+        },
+      );
+      const detail = result.data;
+      openArtistEditor(detail, true);
+      setAlert(
+        artistEditorAlert,
+        'success',
+        overwrite ? 'Datos automáticos restaurados' : 'Datos completados',
+        overwrite
+          ? `"${detail.name}" volvió a los datos de MusicBrainz/Deezer en los campos disponibles. La biografía se conserva.`
+          : `Se completaron los campos vacíos de "${detail.name}" con los datos disponibles de MusicBrainz/Deezer. Los campos editados a mano se respetaron.`,
+      );
+      focusAlert(artistEditorAlert);
+      await loadArtists(artistsOffset);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      setAlert(
+        artistEditorAlert,
+        'error',
+        overwrite ? 'No se pudieron restaurar los datos automáticos' : 'No se pudieron completar los datos',
+        error instanceof Error ? error.message : 'Error inesperado al enriquecer el artista.',
+      );
+      focusAlert(artistEditorAlert);
+    } finally {
+      artistEnrichBtn.disabled = false;
+      artistResetAutoBtn.disabled = false;
+    }
+  }
+
+  // ---------- Reportes ----------
+  let reportsOffset = 0;
+  let reportsTotal = 0;
+  let reportsItems: EventReport[] = [];
+  let reportsRequestSeq = 0;
+
+  function formatLocal(iso: string | null | undefined): string {
+    if (!iso) return '—';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso;
+    return date.toLocaleString('es-BO', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+  }
+
+  function el<K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    className?: string,
+    text?: string,
+  ): HTMLElementTagNameMap[K] {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function renderReportCard(report: EventReport): HTMLElement {
+    const card = el('article', 'report-card');
+
+    const head = el('div', 'report-card__head');
+    head.append(el('span', 'badge report-type-badge', eventReportTypeLabel(report.report_type)));
+    const statusClass =
+      report.status === 'approved'
+        ? 'status-on-sale'
+        : report.status === 'rejected'
+          ? 'status-cancelled'
+          : 'status-presale';
+    head.append(el('span', `badge ${statusClass}`, reportStatusLabel(report.status)));
+    const dates = [`Recibido: ${formatLocal(report.created_at)}`];
+    if (report.reviewed_at) dates.push(`Revisado: ${formatLocal(report.reviewed_at)}`);
+    head.append(el('span', 'report-card__date', dates.join(' · ')));
+    card.append(head);
+
+    card.append(el('p', 'report-card__details', report.details));
+
+    const meta = el('div', 'report-card__meta');
+    if (report.event_id) {
+      meta.append(el('span', undefined, 'Evento:'));
+      meta.append(el('code', undefined, report.event_id));
+      const copyBtn = el('button', 'btn btn-outline btn-sm', 'Copiar ID');
+      copyBtn.type = 'button';
+      copyBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(report.event_id as string);
+          copyBtn.textContent = 'Copiado ✓';
+          window.setTimeout(() => {
+            copyBtn.textContent = 'Copiar ID';
+          }, 1800);
+        } catch {
+          copyBtn.textContent = 'No se pudo copiar';
+        }
+      });
+      meta.append(copyBtn);
+    } else {
+      const place = report.city
+        ? `${report.city}${report.country_code ? `, ${countryName(report.country_code)}` : ''}`
+        : report.country_code
+          ? countryName(report.country_code)
+          : '';
+      const summary = [report.artist_name, place].filter(Boolean).join(' · ');
+      if (summary) meta.append(el('span', undefined, `Concierto sugerido: ${summary}`));
+    }
+    if (report.source_url && /^https?:\/\//i.test(report.source_url)) {
+      const source = el('a', 'report-source', 'Ver fuente ↗');
+      source.href = report.source_url;
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      meta.append(source);
+    }
+    if (meta.childElementCount > 0) card.append(meta);
+
+    const actions = el('div', 'report-card__actions');
+    const transitions: Array<{ status: ReportStatus; label: string; className: string }> = [];
+    if (report.status !== 'approved') {
+      transitions.push({ status: 'approved', label: 'Aprobar', className: 'btn btn-lime btn-sm' });
+    }
+    if (report.status !== 'rejected') {
+      transitions.push({ status: 'rejected', label: 'Rechazar', className: 'btn btn-outline btn-sm' });
+    }
+    if (report.status !== 'pending') {
+      transitions.push({ status: 'pending', label: 'Reabrir', className: 'btn btn-outline btn-sm' });
+    }
+    for (const transition of transitions) {
+      const btn = el('button', transition.className, transition.label);
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        void updateReportStatus(report.id, transition.status, card);
+      });
+      actions.append(btn);
+    }
+    card.append(actions);
+    return card;
+  }
+
+  function renderReports() {
+    reportsList.replaceChildren();
+
+    if (reportsItems.length === 0) {
+      reportsEmpty.hidden = false;
+      reportsPagination.hidden = true;
+      reportsSummary.textContent = '0 reportes';
+      if (reportsStatusSelect.value === 'pending') {
+        reportsEmptyTitle.textContent = 'No hay reportes pendientes';
+        reportsEmptyText.textContent =
+          'Todo al día. Cuando la comunidad envíe un reporte nuevo, aparecerá aquí para revisarlo.';
+      } else {
+        reportsEmptyTitle.textContent = 'No hay reportes en esta vista';
+        reportsEmptyText.textContent =
+          'No se encontraron reportes con el estado seleccionado. Prueba con otro filtro o actualiza.';
+      }
+      return;
+    }
+
+    reportsEmpty.hidden = true;
+    for (const report of reportsItems) {
+      reportsList.append(renderReportCard(report));
+    }
+
+    const from = reportsOffset + 1;
+    const to = reportsOffset + reportsItems.length;
+    reportsSummary.textContent = `Mostrando ${from}–${to} de ${reportsTotal} ${reportsTotal === 1 ? 'reporte' : 'reportes'}`;
+    reportsPagination.hidden = false;
+    reportsPrev.disabled = reportsOffset <= 0;
+    reportsNext.disabled = reportsOffset + REPORTS_LIMIT >= reportsTotal;
+    const currentPage = Math.floor(reportsOffset / REPORTS_LIMIT) + 1;
+    const totalPages = Math.max(1, Math.ceil(reportsTotal / REPORTS_LIMIT));
+    reportsRange.textContent = `Página ${currentPage} de ${totalPages}`;
+  }
+
+  async function loadReports(offset = 0) {
+    const seq = ++reportsRequestSeq;
+    reportsOffset = Math.max(0, offset);
+    const status = reportsStatusSelect.value;
+
+    reportsSummary.textContent = 'Cargando reportes…';
+    reportsRefreshBtn.disabled = true;
+
+    try {
+      const query = new URLSearchParams({
+        limit: String(REPORTS_LIMIT),
+        offset: String(reportsOffset),
+      });
+      if (status && status !== 'all') query.set('status', status);
+
+      const response = await adminFetch<ListResponse<EventReport>>(
+        `/admin/reports?${query.toString()}`,
+      );
+      if (seq !== reportsRequestSeq) return;
+
+      reportsItems = response.data || [];
+      reportsTotal = response.meta.total;
+      reportsOffset = response.meta.offset;
+
+      if (reportsItems.length === 0 && reportsTotal > 0 && reportsOffset >= reportsTotal) {
+        const lastPageOffset = Math.max(
+          0,
+          Math.floor((reportsTotal - 1) / REPORTS_LIMIT) * REPORTS_LIMIT,
+        );
+        await loadReports(lastPageOffset);
+        return;
+      }
+
+      renderReports();
+    } catch (error) {
+      if (seq !== reportsRequestSeq) return;
+      reportsItems = [];
+      reportsTotal = 0;
+      reportsList.replaceChildren();
+      reportsEmpty.hidden = true;
+      reportsPagination.hidden = true;
+      if (error instanceof HttpError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      const message = error instanceof Error ? error.message : 'Error inesperado al cargar.';
+      setAlert(reportsAlert, 'error', 'No se pudieron cargar los reportes', message);
+      reportsSummary.textContent = 'No se pudieron cargar los reportes.';
+    } finally {
+      if (seq === reportsRequestSeq) reportsRefreshBtn.disabled = false;
+    }
+  }
+
+  async function updateReportStatus(id: string, status: ReportStatus, card: HTMLElement) {
+    card.querySelectorAll<HTMLButtonElement>('button').forEach((button) => {
+      button.disabled = true;
+    });
+
+    try {
+      await adminFetch(`/admin/reports/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setAlert(
+        reportsAlert,
+        'success',
+        'Reporte actualizado',
+        `El reporte quedó como ${reportStatusLabel(status).toLowerCase()}.`,
+      );
+      await loadReports(reportsOffset);
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      const message = error instanceof Error ? error.message : 'Error inesperado al actualizar.';
+      setAlert(reportsAlert, 'error', 'No se pudo actualizar el reporte', message);
+      renderReports();
+    }
+  }
+
+  // ---------- Eventos de la interfaz ----------
+  loginForm.addEventListener('submit', async (submitEvent) => {
+    submitEvent.preventDefault();
+    hideAlert(loginError);
+
+    const candidate = tokenInput.value.trim();
+    if (!candidate) {
+      setAlert(loginError, 'error', 'Token requerido', 'Ingresa el token de administración.');
+      tokenInput.focus();
+      return;
+    }
+
+    loginSubmit.disabled = true;
+    loginSubmit.textContent = 'Verificando…';
+
+    try {
+      const response = await fetchWithTimeout(`${apiBase}/admin/reports?status=pending&limit=1&offset=0`, {
+        headers: { Accept: 'application/json', 'X-Admin-Token': candidate },
+      });
+      if (response.status === 401) {
+        setAlert(
+          loginError,
+          'error',
+          'Token inválido',
+          'El token no coincide con ADMIN_TOKEN del backend. Revísalo e intenta de nuevo.',
+        );
+        tokenInput.select();
+        return;
+      }
+      if (!response.ok) {
+        let payload: any = null;
+        try {
+          payload = await response.json();
+        } catch {
+          payload = null;
+        }
+        setAlert(
+          loginError,
+          'error',
+          'No se pudo iniciar sesión',
+          payload?.error?.message || `La API respondió con error ${response.status}.`,
+        );
+        return;
+      }
+
+      token = candidate;
+      storeToken(token);
+      tokenInput.value = '';
+      showApp();
+      await Promise.all([loadEvents(0), loadReports(0), loadArtists(0)]);
+    } catch {
+      setAlert(
+        loginError,
+        'error',
+        'Sin conexión con la API',
+        'No se pudo conectar con la API de LatamWhere. Revisa tu conexión e intenta nuevamente.',
+      );
+    } finally {
+      loginSubmit.disabled = false;
+      loginSubmit.textContent = 'Entrar al panel';
+    }
+  });
+
+  logoutBtn.addEventListener('click', () => signOut());
+
+  for (const btn of tabButtons) {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.tab;
+      activateTab(tab === 'reports' ? 'reports' : tab === 'artists' ? 'artists' : 'events');
+    });
+  }
+
+  loadEventForm.addEventListener('submit', (submitEvent) => {
+    submitEvent.preventDefault();
+    void loadEventBySlug(loadSlugInput.value);
+  });
+
+  eventForm.addEventListener('submit', (submitEvent) => {
+    void saveEvent(submitEvent);
+  });
+
+  newEventBtn.addEventListener('click', () => {
+    resetEventForm();
+    setLoadMessage('');
+    eventForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  addTierBtn.addEventListener('click', () => {
+    addTier();
+    const rows = getTierRows();
+    const lastRow = rows[rows.length - 1];
+    lastRow?.querySelector<HTMLInputElement>('[data-tier-field="sector_name"]')?.focus();
+  });
+
+  evArtistImageInput.addEventListener('input', () => {
+    setImagePreview(evArtistImageInput.value, evArtistImagePreview, evArtistImagePreviewImg);
+  });
+
+  setlistAddBtn.addEventListener('click', () => {
+    addSongRow();
+    setlistDirty = true;
+    const rows = getSongRows();
+    rows[rows.length - 1]
+      ?.querySelector<HTMLInputElement>('[data-song-field="title"]')
+      ?.focus();
+  });
+
+  setlistConfirmedInput.addEventListener('change', () => {
+    setlistDirty = true;
+  });
+
+  setlistList.addEventListener('input', () => {
+    setlistDirty = true;
+  });
+
+  setlistList.addEventListener('click', (clickEvent) => {
+    const target = clickEvent.target as HTMLElement | null;
+    if (!target) return;
+    if (!target.closest('[data-remove-song]')) return;
+    target.closest('[data-song-row]')?.remove();
+    refreshSongLabels();
+    setlistDirty = true;
+  });
+
+  artistsFilterForm.addEventListener('submit', (submitEvent) => {
+    submitEvent.preventDefault();
+    hideAlert(artistsAlert);
+    void loadArtists(0);
+  });
+
+  artistsRefreshBtn.addEventListener('click', () => {
+    hideAlert(artistsAlert);
+    void loadArtists(artistsOffset);
+  });
+
+  artistsClearBtn.addEventListener('click', () => {
+    artistsQInput.value = '';
+    hideAlert(artistsAlert);
+    void loadArtists(0);
+  });
+
+  artistsPrev.addEventListener('click', () => {
+    hideAlert(artistsAlert);
+    void loadArtists(Math.max(0, artistsOffset - ARTISTS_LIMIT));
+  });
+
+  artistsNext.addEventListener('click', () => {
+    hideAlert(artistsAlert);
+    void loadArtists(artistsOffset + ARTISTS_LIMIT);
+  });
+
+  artistImageUrlInput.addEventListener('input', () => {
+    setImagePreview(artistImageUrlInput.value, artistImagePreview, artistImagePreviewImg);
+  });
+
+  artistForm.addEventListener('submit', (submitEvent) => {
+    void saveArtist(submitEvent);
+  });
+
+  artistEnrichBtn.addEventListener('click', () => {
+    void enrichArtist(false);
+  });
+
+  artistResetAutoBtn.addEventListener('click', () => {
+    void enrichArtist(true);
+  });
+
+  artistCloseBtn.addEventListener('click', () => closeArtistEditor());
+
+  eventsFilterForm.addEventListener('submit', (submitEvent) => {
+    submitEvent.preventDefault();
+    hideAlert(eventsAlert);
+    void loadEvents(0);
+  });
+
+  eventsFilterSelect.addEventListener('change', () => {
+    hideAlert(eventsAlert);
+    void loadEvents(0);
+  });
+
+  eventsVerifiedSelect.addEventListener('change', () => {
+    hideAlert(eventsAlert);
+    void loadEvents(0);
+  });
+
+  eventsPricesSelect.addEventListener('change', () => {
+    hideAlert(eventsAlert);
+    void loadEvents(0);
+  });
+
+  eventsRefreshBtn.addEventListener('click', () => {
+    hideAlert(eventsAlert);
+    void loadEvents(eventsOffset);
+  });
+
+  eventsClearBtn.addEventListener('click', () => {
+    eventsQInput.value = '';
+    eventsFilterSelect.value = 'upcoming';
+    eventsVerifiedSelect.value = '';
+    eventsPricesSelect.value = '';
+    hideAlert(eventsAlert);
+    void loadEvents(0);
+  });
+
+  eventsPrev.addEventListener('click', () => {
+    hideAlert(eventsAlert);
+    void loadEvents(Math.max(0, eventsOffset - EVENTS_LIMIT));
+  });
+
+  eventsNext.addEventListener('click', () => {
+    hideAlert(eventsAlert);
+    void loadEvents(eventsOffset + EVENTS_LIMIT);
+  });
+
+  priceAddTierBtn.addEventListener('click', () => {
+    addTier({}, priceTiersList);
+    const rows = getTierRows(priceTiersList);
+    rows[rows.length - 1]?.querySelector<HTMLInputElement>('[data-tier-field="sector_name"]')?.focus();
+  });
+
+  priceSaveBtn.addEventListener('click', () => {
+    void savePrices();
+  });
+
+  priceCancelBtn.addEventListener('click', () => closePriceEditor());
+
+  reportsStatusSelect.addEventListener('change', () => {
+    hideAlert(reportsAlert);
+    void loadReports(0);
+  });
+
+  reportsRefreshBtn.addEventListener('click', () => {
+    hideAlert(reportsAlert);
+    void loadReports(reportsOffset);
+  });
+
+  reportsPrev.addEventListener('click', () => {
+    hideAlert(reportsAlert);
+    void loadReports(Math.max(0, reportsOffset - REPORTS_LIMIT));
+  });
+
+  reportsNext.addEventListener('click', () => {
+    hideAlert(reportsAlert);
+    void loadReports(reportsOffset + REPORTS_LIMIT);
+  });
+
+  // ---------- Arranque ----------
+  resetEventForm();
+
+  if (!token) {
+    showLogin();
+  } else {
+    showApp();
+    void loadEvents(0);
+    void loadReports(0);
+    void loadArtists(0);
+  }
+</script>

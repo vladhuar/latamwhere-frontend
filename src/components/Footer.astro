@@ -1,0 +1,54 @@
+---
+const year = new Date().getFullYear();
+const footerLink = 'text-sm text-slate-400 no-underline transition hover:text-brand-mint';
+---
+
+<footer class="mt-auto border-t border-white/[0.07] bg-brand-deep/70 text-slate-400">
+  <div class="wrap py-10 pb-28 lg:pb-8">
+    <div class="grid gap-8 border-b border-white/[0.07] pb-7 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+      <div>
+        <a class="mb-3 inline-flex items-center gap-2.5 text-[1.05rem] font-black tracking-tight text-white no-underline" href="/">
+          <span class="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand-cyan via-brand-aqua to-brand-mint text-brand-deep" aria-hidden="true">
+            <svg width="21" height="21" viewBox="0 0 64 64" fill="none">
+              <path d="M14 38c6-14 13-20 20-20 6 0 9 4 9 9 0 8-9 12-9 19 0 3 2 5 5 5" stroke="currentColor" stroke-width="6" stroke-linecap="round"></path>
+              <circle cx="47" cy="20" r="5" fill="#121b2e"></circle>
+            </svg>
+          </span>
+          <span>Latam<span class="bg-gradient-to-r from-brand-aqua to-brand-mint bg-clip-text text-transparent">Where</span></span>
+        </a>
+        <p class="m-0 max-w-[42ch] text-sm leading-relaxed text-slate-400">
+          Conciertos en LATAM: la cartelera de música en vivo de Latinoamérica con próximos
+          conciertos, recintos, precios referenciales y datos útiles para planear tu próxima noche.
+        </p>
+      </div>
+
+      <div class="flex flex-col items-start gap-2">
+        <h4 class="m-0 text-[0.68rem] font-extrabold tracking-[0.16em] text-white uppercase">Descubre</h4>
+        <a class={footerLink} href="/">Inicio</a>
+        <a class={footerLink} href="/buscar">Buscar</a>
+        <a class={footerLink} href="/eventos">Toda la cartelera</a>
+        <a class={footerLink} href="/ciudades">Ciudades</a>
+      </div>
+
+      <div class="flex flex-col items-start gap-2">
+        <h4 class="m-0 text-[0.68rem] font-extrabold tracking-[0.16em] text-white uppercase">Comunidad</h4>
+        <a class={footerLink} href="/reportar?report_type=new_event">Agregar evento nuevo</a>
+        <a class={footerLink} href="/reportar?report_type=price_update">Actualizar precios</a>
+        <a class={footerLink} href="/reportar?report_type=correction">Corregir datos</a>
+      </div>
+
+      <div class="flex flex-col items-start gap-2">
+        <h4 class="m-0 text-[0.68rem] font-extrabold tracking-[0.16em] text-white uppercase">Países</h4>
+        <a class={footerLink} href="/buscar?q=M%C3%A9xico">México</a>
+        <a class={footerLink} href="/buscar?q=Colombia">Colombia</a>
+        <a class={footerLink} href="/buscar?q=Argentina">Argentina</a>
+        <a class={footerLink} href="/buscar?q=Bolivia">Bolivia</a>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap justify-between gap-3 pt-5 text-xs text-slate-500">
+      <span>© {year} LatamWhere. Hecho para la música en vivo de la región.</span>
+      <span>Fechas y precios referenciales: confirma siempre en la ticketera oficial.</span>
+    </div>
+  </div>
+</footer>

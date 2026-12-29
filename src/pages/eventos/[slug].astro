@@ -1,0 +1,614 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Layout from '../../layouts/Layout.astro';
+import StatusBadge from '../../components/StatusBadge.astro';
+import SeatMap from '../../components/SeatMap.astro';
+import ArtistLinks from '../../components/ArtistLinks.astro';
+import { loadBuildCatalog } from '../../lib/build';
+import {
+  countryName,
+  formatDateTime,
+  formatDateTimeWithZone,
+  formatMoney,
+  getDateParts,
+  initialOf,
+  mapsSearchURL,
+  statusMeta,
+} from '../../lib/format';
+import type { EventDetail } from '../../lib/types';
+
+// Una página estática por cada ficha pública (próximos, cancelados y
+// finalizados dentro del plazo de gracia) usando datos reales en el build.
+export const getStaticPaths: GetStaticPaths = async () => {
+  const { events } = await loadBuildCatalog();
+  return events.map((event) => ({
+    params: { slug: event.slug },
+    props: { event },
+  }));
+};
+
+interface Props {
+  event: EventDetail;
+}
+
+const { event } = Astro.props as Props;
+const tz = event.venue.city.timezone;
+const parts = getDateParts(event.event_date, tz);
+const city = event.venue.city.name;
+const country = countryName(event.venue.city.country_code);
+const meta = statusMeta(event.status);
+const image = event.artist.image_url || null;
+const initial = initialOf(event.artist.name);
+const venueQuery = `${event.venue.name}${event.venue.address ? `, ${event.venue.address}` : ''}, ${event.venue.city.name}, ${countryName(event.venue.city.country_code)}`;
+const mapURL = mapsSearchURL(venueQuery);
+const mapEmbedURL = `https://www.google.com/maps?q=${encodeURIComponent(venueQuery)}&z=15&output=embed`;
+const directionsURL = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(venueQuery)}`;
+const venueImage =
+  event.venue.image_url && event.venue.image_url !== event.seatmap_image_url
+    ? event.venue.image_url
+    : null;
+const saleHint =
+  event.status === 'PAST'
+    ? 'Este concierto ya finalizó. La ficha se conserva como archivo durante unos días.'
+    : event.status === 'CANCELLED'
+      ? 'Este concierto fue cancelado. Revisa la ticketera oficial para más información.'
+      : event.status === 'SOLD_OUT'
+        ? 'Las entradas figuran como agotadas. Puede haber disponibilidad en reventa oficial.'
+        : event.status === 'ANNOUNCED'
+          ? 'La fecha está confirmada, pero los boletos aún no están a la venta.'
+          : 'Los precios son referenciales y pueden variar según el sector y la ticketera.';
+
+const ticketCta =
+  event.ticket_url && event.status !== 'CANCELLED' && event.status !== 'PAST'
+    ? {
+        href: event.ticket_url,
+        label:
+          event.status === 'SOLD_OUT'
+            ? 'Ver disponibilidad'
+            : event.status === 'ANNOUNCED'
+              ? 'Ver en ticketera'
+              : 'Comprar boletos',
+      }
+    : null;
+
+const noTicketMessage =
+  event.status === 'CANCELLED'
+    ? 'Evento cancelado · sin venta de boletos'
+    : event.status === 'PAST'
+      ? 'Evento finalizado · archivo'
+      : event.status === 'ANNOUNCED'
+        ? 'Los boletos todavía no están a la venta.'
+        : 'Aún no hay un enlace oficial de boletos para este evento.';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'MusicEvent',
+  name: event.title,
+  startDate: event.event_date,
+  eventStatus:
+    event.status === 'CANCELLED'
+      ? 'https://schema.org/EventCancelled'
+      : 'https://schema.org/EventScheduled',
+  eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+  location: {
+    '@type': 'MusicVenue',
+    name: event.venue.name,
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: event.venue.address || undefined,
+      addressLocality: event.venue.city.name,
+      addressCountry: event.venue.city.country_code,
+    },
+  },
+  image: event.artist.image_url || event.seatmap_image_url || undefined,
+  performer: {
+    '@type': 'MusicGroup',
+    name: event.artist.name,
+    image: event.artist.image_url || undefined,
+  },
+  offers:
+    event.ticket_url && event.status !== 'CANCELLED' && event.status !== 'PAST'
+      ? {
+          '@type': 'Offer',
+          url: event.ticket_url,
+          priceCurrency: event.price_from?.currency || 'BOB',
+          price: event.price_from?.amount || undefined,
+          availability:
+            event.status === 'SOLD_OUT'
+              ? 'https://schema.org/SoldOut'
+              : 'https://schema.org/InStock',
+        }
+      : undefined,
+};
+
+const factLabel =
+  'mb-0.5 text-[0.68rem] font-extrabold uppercase tracking-[0.1em] text-slate-400';
+const factValue = 'm-0 text-[0.95rem] font-semibold text-slate-100';
+const metaLabel = 'mb-0.5 block text-[0.64rem] uppercase tracking-[0.14em] text-slate-400';
+const metaStrong = 'block text-sm leading-snug text-white';
+const metaSmall = 'mt-0.5 block text-xs text-slate-400';
+const divider = 'my-4 h-px bg-white/10';
+const reportLink =
+  'font-semibold text-slate-200 no-underline transition hover:text-brand-mint hover:underline';
+---
+
+<Layout
+  title={`${event.title} — ${event.artist.name}`}
+  description={`${event.artist.name} en ${event.venue.name}, ${city} (${country}). ${formatDateTime(event.event_date, tz)}.`}
+>
+      <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+
+      <section class="relative overflow-hidden border-b border-white/10 text-white">
+        <div class="absolute inset-0 bg-[linear-gradient(135deg,#0e2848_0%,#121b2e_52%,#0c1424_100%)]" aria-hidden="true"></div>
+        <div class="pointer-events-none absolute -top-32 right-[-6rem] size-[28rem] rounded-full bg-brand-cyan/20 blur-3xl" aria-hidden="true"></div>
+        <div class="pointer-events-none absolute -bottom-40 left-[-8rem] size-[24rem] rounded-full bg-brand-navy/60 blur-3xl" aria-hidden="true"></div>
+        {image && (
+          <img
+            class="pointer-events-none absolute inset-0 size-full scale-110 object-cover opacity-20 blur-3xl"
+            src={image}
+            alt=""
+            aria-hidden="true"
+            data-fallback="hide"
+          />
+        )}
+        <div class="pointer-events-none absolute inset-0 bg-gradient-to-r from-brand-deep/85 via-brand-deep/40 to-brand-deep/20" aria-hidden="true"></div>
+
+        <div class="wrap relative pt-6 pb-10 sm:pb-12">
+          <ol class="breadcrumbs">
+            <li><a href="/">Inicio</a></li>
+            <li><a href="/eventos">Eventos</a></li>
+            <li><a href={`/ciudades/${event.venue.city.slug}`}>{event.venue.city.name}</a></li>
+          </ol>
+
+          <div class="grid items-end gap-7 md:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[256px_minmax(0,1fr)] lg:gap-10">
+            <div class="relative aspect-square w-44 shrink-0 overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-br from-brand-navy via-brand-ink to-brand-deep shadow-[0_34px_70px_-24px_rgba(0,0,0,0.95)] sm:w-56 md:w-full">
+              {image && (
+                <img
+                  class="absolute inset-0 z-10 size-full object-cover"
+                  src={image}
+                  alt={`Imagen de ${event.artist.name}`}
+                  data-fallback="hide"
+                />
+              )}
+              <span class="absolute inset-0 grid place-items-center text-8xl font-black text-brand-mint/70" aria-hidden="true">{initial}</span>
+              <span class="pointer-events-none absolute inset-0 z-20 bg-gradient-to-t from-brand-deep/75 via-transparent to-transparent" aria-hidden="true"></span>
+              <span class="absolute bottom-3.5 left-3.5 z-30 flex min-w-[66px] flex-col items-center rounded-2xl bg-white/95 px-3 py-2 leading-none text-brand-ink shadow-xl">
+                <strong class="text-3xl font-black tracking-tight">{parts.day}</strong>
+                <small class="mt-1 text-[0.6rem] font-extrabold tracking-[0.1em] text-brand-navy">{parts.month} {parts.year}</small>
+              </span>
+            </div>
+
+            <div class="min-w-0">
+              <div class="mb-3 flex flex-wrap items-center gap-2">
+                <StatusBadge status={event.status} />
+                {event.verified_manually && (
+                  <span class="badge badge--light">✓ Verificado por el equipo</span>
+                )}
+                {event.artist.genre && (
+                  <span class="badge badge--light">{event.artist.genre}</span>
+                )}
+              </div>
+
+              <a
+                class="mb-1 inline-flex items-center gap-1.5 text-[0.78rem] font-extrabold tracking-[0.16em] text-brand-mint uppercase no-underline hover:underline"
+                href={`/artistas/${event.artist.slug}`}
+              >
+                {event.artist.name}
+              </a>
+              <h1 class="mb-2.5 max-w-[20ch] text-4xl leading-[1.02] font-black tracking-tight text-white sm:text-5xl xl:text-[3.5rem]">
+                {event.title}
+              </h1>
+              {event.tour_name && event.tour_name !== event.title && (
+                <p class="mb-4 max-w-[56ch] text-base text-slate-300/80 sm:text-lg">{event.tour_name}</p>
+              )}
+
+              <div class="mt-5 grid gap-2.5 sm:grid-cols-3">
+                <div class="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 backdrop-blur">
+                  <span class="text-lg leading-none text-brand-aqua" aria-hidden="true">◷</span>
+                  <div class="min-w-0">
+                    <span class={metaLabel}>Fecha y hora</span>
+                    <strong class={metaStrong}>{parts.fullDate}</strong>
+                    <small class={metaSmall}>{parts.time} hrs · {tz?.replace('_', ' ')}</small>
+                  </div>
+                </div>
+                <div class="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 backdrop-blur">
+                  <span class="text-lg leading-none text-brand-aqua" aria-hidden="true">◉</span>
+                  <div class="min-w-0">
+                    <span class={metaLabel}>Lugar</span>
+                    <strong class={metaStrong}>{event.venue.name}</strong>
+                    <small class={metaSmall}>{city}, {country}</small>
+                  </div>
+                </div>
+                <div class="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 backdrop-blur">
+                  <span class="text-lg leading-none text-brand-aqua" aria-hidden="true">✦</span>
+                  <div class="min-w-0">
+                    <span class={metaLabel}>Precio desde</span>
+                    <strong class={metaStrong}>
+                      {event.price_from
+                        ? formatMoney(event.price_from.amount, event.price_from.currency)
+                        : 'Por confirmar'}
+                    </strong>
+                    <small class={metaSmall}>
+                      {event.ticket_tiers.length} {event.ticket_tiers.length === 1 ? 'sector' : 'sectores'}
+                    </small>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-6 flex flex-wrap items-center gap-2.5">
+                {ticketCta ? (
+                  <a class="btn btn-primary" href={ticketCta.href} target="_blank" rel="noopener noreferrer">
+                    {ticketCta.label} ↗
+                  </a>
+                ) : (
+                  <span class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-slate-200">
+                    {event.status === 'CANCELLED'
+                      ? 'Evento cancelado'
+                      : event.status === 'PAST'
+                        ? 'Evento finalizado'
+                        : 'Boletos aún no disponibles'}
+                  </span>
+                )}
+                <a class="btn btn-outline" href="#mapa-sectores">Ver mapa de sectores</a>
+                <a class="btn btn-outline" href="#ubicacion-recinto">Ubicación del recinto</a>
+                <a class="btn btn-outline-light btn-sm" href={`/ciudades/${event.venue.city.slug}`}>
+                  Más en {city}
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pt-8 pb-16 sm:pb-20">
+        <div class="wrap grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div class="grid min-w-0 gap-5">
+            {event.status === 'CANCELLED' && (
+              <div class="alert alert--error mb-0" role="status">
+                <span aria-hidden="true">⚠</span>
+                <div>
+                  <strong>Evento cancelado</strong>
+                  <p class="mt-1 mb-0">
+                    Este concierto fue cancelado. No hay boletos disponibles; consulta la
+                    ticketera oficial para información sobre reembolsos.
+                  </p>
+                </div>
+              </div>
+            )}
+            {event.status === 'PAST' && (
+              <div class="alert alert--info mb-0" role="status">
+                <span aria-hidden="true">ℹ</span>
+                <div>
+                  <strong>Evento finalizado</strong>
+                  <p class="mt-1 mb-0">
+                    Este concierto ya ocurrió. La ficha se muestra como archivo y no tiene
+                    boletos a la venta.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <article class="panel">
+              <span class="eyebrow">Datos clave</span>
+              <h2>Información del evento</h2>
+              <dl class="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+                <div>
+                  <dt class={factLabel}>Fecha y hora</dt>
+                  <dd class={factValue}>{formatDateTimeWithZone(event.event_date, tz)}</dd>
+                </div>
+                {event.doors_open_time && (
+                  <div>
+                    <dt class={factLabel}>Apertura de puertas</dt>
+                    <dd class={factValue}>{event.doors_open_time} hrs</dd>
+                  </div>
+                )}
+                <div>
+                  <dt class={factLabel}>Recinto</dt>
+                  <dd class={factValue}>{event.venue.name}</dd>
+                </div>
+                {event.venue.address && (
+                  <div>
+                    <dt class={factLabel}>Dirección</dt>
+                    <dd class={factValue}>{event.venue.address}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt class={factLabel}>Ciudad</dt>
+                  <dd class={factValue}>
+                    {event.venue.city.name}, {country}{' '}
+                    <a class="ml-1 text-xs font-bold text-brand-mint hover:underline" href={`/ciudades/${event.venue.city.slug}`}>ver ciudad</a>
+                  </dd>
+                </div>
+                {event.venue.capacity && (
+                  <div>
+                    <dt class={factLabel}>Capacidad</dt>
+                    <dd class={factValue}>{event.venue.capacity.toLocaleString('es-BO')} personas</dd>
+                  </div>
+                )}
+                {event.ticketing_platform && (
+                  <div>
+                    <dt class={factLabel}>Ticketera</dt>
+                    <dd class={factValue}>{event.ticketing_platform}</dd>
+                  </div>
+                )}
+                {event.presale_date && (
+                  <div>
+                    <dt class={factLabel}>Preventa</dt>
+                    <dd class={factValue}>
+                      {formatDateTime(event.presale_date, tz)}
+                      {event.presale_bank ? ` · ${event.presale_bank}` : ''}
+                    </dd>
+                  </div>
+                )}
+                {event.general_sale_date && (
+                  <div>
+                    <dt class={factLabel}>Venta general</dt>
+                    <dd class={factValue}>{formatDateTime(event.general_sale_date, tz)}</dd>
+                  </div>
+                )}
+              </dl>
+              <p class="mt-5 mb-0 border-t border-dashed border-white/10 pt-3.5 text-xs leading-relaxed text-slate-400">
+                {meta.hint} Confirma siempre horarios y disponibilidad en los canales
+                oficiales de la ticketera.
+              </p>
+            </article>
+
+            <article class="panel">
+              <span class="eyebrow">Entradas</span>
+              <h2>Sectores y precios referenciales</h2>
+
+              {event.ticket_tiers.length > 0 ? (
+                <ul class="m-0 mt-4 grid list-none gap-2.5 p-0">
+                  {event.ticket_tiers.map((tier) => (
+                    <li class="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                      <div class="flex flex-col gap-1">
+                        <strong class="text-[0.95rem] font-bold text-white">{tier.sector_name}</strong>
+                        {(tier.is_presale_price || tier.notes) && (
+                          <div class="flex flex-wrap items-center gap-2">
+                            {tier.is_presale_price && <span class="badge status-presale">Preventa</span>}
+                            {tier.notes && <span class="text-xs text-slate-400">{tier.notes}</span>}
+                          </div>
+                        )}
+                      </div>
+                      <span class="text-base font-extrabold whitespace-nowrap text-brand-mint">
+                        {formatMoney(tier.price, tier.currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p class="mt-4 mb-0 text-sm text-slate-400">
+                  Todavía no hay sectores de precios cargados para este evento. Consulta la
+                  ticketera oficial para conocer los precios vigentes.
+                </p>
+              )}
+
+              <p class="mt-5 mb-0 border-t border-dashed border-white/10 pt-3.5 text-xs leading-relaxed text-slate-400">
+                Precios referenciales en moneda local del evento, sin incluir cargos por
+                servicio. Pueden cambiar sin previo aviso.
+              </p>
+            </article>
+
+            <SeatMap event={event} />
+
+            <article id="ubicacion-recinto" class="panel scroll-mt-[132px] lg:scroll-mt-24">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <span class="eyebrow">Recinto</span>
+                  <h2>Ubicación del recinto</h2>
+                  <p class="mt-1.5 mb-0 text-slate-300">
+                    <strong class="font-bold text-white">{event.venue.name}</strong>
+                    <br />
+                    <span class="text-slate-400">
+                      {event.venue.address ? `${event.venue.address} · ` : ''}{city}, {country}
+                    </span>
+                  </p>
+                </div>
+                <span class="badge badge--verified">Cómo llegar</span>
+              </div>
+
+              <figure class="m-0 mt-5 overflow-hidden rounded-2xl border border-white/10 bg-brand-deep/70">
+                <iframe
+                  class="block h-[250px] w-full border-0 sm:h-[300px]"
+                  src={mapEmbedURL}
+                  title={`Ubicación de ${event.venue.name} en ${city}, ${country}`}
+                  loading="lazy"
+                  referrerpolicy="no-referrer-when-downgrade"
+                  allowfullscreen
+                ></iframe>
+                <figcaption class="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-3.5 py-2.5 text-xs text-slate-400">
+                  <span>Mapa de Google con la ubicación del recinto.</span>
+                  <a
+                    class="font-bold text-brand-mint no-underline hover:underline"
+                    href={mapURL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Abrir en Google Maps ↗
+                  </a>
+                </figcaption>
+              </figure>
+
+              {venueImage && (
+                <figure class="m-0 mt-4 overflow-hidden rounded-2xl border border-white/10 bg-brand-deep/70">
+                  <img
+                    class="max-h-[380px] w-full bg-brand-deep object-contain"
+                    src={venueImage}
+                    alt={`Imagen del recinto ${event.venue.name}`}
+                    loading="lazy"
+                    data-fallback="hide"
+                  />
+                  <figcaption class="border-t border-white/10 px-3.5 py-2.5 text-xs text-slate-400">
+                    Imagen referencial del recinto.
+                  </figcaption>
+                </figure>
+              )}
+
+              <div class="mt-5 flex flex-wrap gap-2.5">
+                <a class="btn btn-primary btn-sm" href={mapURL} target="_blank" rel="noopener noreferrer">
+                  Abrir ubicación en Google Maps ↗
+                </a>
+                <a class="btn btn-outline btn-sm" href={directionsURL} target="_blank" rel="noopener noreferrer">
+                  Cómo llegar ↗
+                </a>
+                <a class="btn btn-outline btn-sm" href="#mapa-sectores">
+                  Ver mapa de sectores
+                </a>
+                <a class="btn btn-outline btn-sm" href={`/ciudades/${event.venue.city.slug}`}>
+                  Más eventos en {city}
+                </a>
+              </div>
+
+              <p class="mt-5 mb-0 border-t border-dashed border-white/10 pt-3.5 text-xs leading-relaxed text-slate-400">
+                La ubicación del recinto y la distribución referencial de sus sectores se
+                muestran por separado: el mapa de sectores está en la sección «Mapa de
+                sectores», más arriba en esta ficha.
+              </p>
+            </article>
+
+            {event.setlist && event.setlist.songs.length > 0 && (
+              <article class="panel">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <span class="eyebrow">En vivo</span>
+                    <h2>Setlist</h2>
+                  </div>
+                  <span class:list={['badge', event.setlist.is_confirmed ? 'status-on-sale' : 'status-announced']}>
+                    {event.setlist.is_confirmed ? 'Confirmado' : 'Referencial'}
+                  </span>
+                </div>
+                <ol class="m-0 mt-4 grid list-none gap-x-6 gap-y-1 p-0 sm:grid-cols-2">
+                  {event.setlist.songs.map((song) => (
+                    <li class="flex items-baseline gap-2.5 border-b border-dashed border-white/10 py-2">
+                      <span class="min-w-6 text-sm font-black text-brand-aqua tabular-nums">
+                        {String(song.order).padStart(2, '0')}
+                      </span>
+                      <div>
+                        <strong class="block text-sm text-white">{song.title}</strong>
+                        {song.album && <small class="text-xs text-slate-400">{song.album}</small>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                {!event.setlist.is_confirmed && (
+                  <p class="mt-5 mb-0 border-t border-dashed border-white/10 pt-3.5 text-xs leading-relaxed text-slate-400">
+                    Lista de canciones referencial basada en las más escuchadas del artista;
+                    el repertorio real puede variar en cada fecha.
+                  </p>
+                )}
+              </article>
+            )}
+
+            <article class="panel grid items-center gap-6 sm:grid-cols-[150px_minmax(0,1fr)]">
+              <div class="relative aspect-square w-32 overflow-hidden rounded-2xl bg-gradient-to-br from-brand-navy via-brand-ink to-brand-deep sm:w-full">
+                {image && (
+                  <img
+                    class="absolute inset-0 z-10 size-full object-cover"
+                    src={image}
+                    alt={`Imagen de ${event.artist.name}`}
+                    data-fallback="hide"
+                  />
+                )}
+                <span class="absolute inset-0 grid place-items-center text-6xl font-black text-brand-mint/70" aria-hidden="true">{initial}</span>
+              </div>
+              <div>
+                <span class="eyebrow">Artista</span>
+                <h2>{event.artist.name}</h2>
+                {event.artist.genre && (
+                  <p class="mb-2 text-xs font-bold tracking-[0.1em] text-brand-aqua uppercase">{event.artist.genre}</p>
+                )}
+                <p class="mb-3.5 text-sm leading-relaxed text-slate-300/85">
+                  {event.artist.bio_es ||
+                    'Aún no tenemos una biografía de este artista. Mientras tanto, puedes revisar sus próximos conciertos en la cartelera.'}
+                </p>
+                {event.artist.links && event.artist.links.length > 0 && (
+                  <div class="mb-4">
+                    <span class={factLabel}>Redes oficiales</span>
+                    <ArtistLinks links={event.artist.links} class="mt-1.5" />
+                  </div>
+                )}
+                <a class="btn btn-outline btn-sm" href={`/artistas/${event.artist.slug}`}>
+                  Ver conciertos de {event.artist.name}
+                </a>
+              </div>
+            </article>
+          </div>
+
+          <aside class="grid gap-5 lg:sticky lg:top-24">
+            <div class="rounded-3xl border border-brand-cyan/25 bg-gradient-to-b from-[#14457f]/60 to-brand-ink p-6 shadow-2xl shadow-black/40">
+              <div class="mb-4 flex items-center justify-between gap-2.5">
+                <span class="text-[0.68rem] font-extrabold tracking-[0.14em] text-slate-400 uppercase">Estado</span>
+                <StatusBadge status={event.status} />
+              </div>
+
+              <div class="mb-4">
+                <span class="block text-[0.7rem] font-bold tracking-[0.1em] text-slate-400 uppercase">Precio desde</span>
+                <strong class="bg-gradient-to-r from-brand-aqua to-brand-mint bg-clip-text text-4xl leading-tight font-black text-transparent">
+                  {event.price_from
+                    ? formatMoney(event.price_from.amount, event.price_from.currency)
+                    : 'Por confirmar'}
+                </strong>
+              </div>
+
+              {ticketCta ? (
+                <a
+                  class="btn btn-primary btn-block"
+                  href={ticketCta.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {ticketCta.label} ↗
+                </a>
+              ) : (
+                <p
+                  class:list={[
+                    'mb-3.5 rounded-xl border px-3.5 py-3 text-center text-sm font-bold',
+                    event.status === 'CANCELLED'
+                      ? 'border-rose-400/30 bg-rose-500/10 text-rose-200'
+                      : 'border-white/10 bg-white/5 text-slate-200',
+                  ]}
+                >
+                  {noTicketMessage}
+                </p>
+              )}
+
+              <p class="mt-2.5 mb-0 text-xs leading-relaxed text-slate-400">{saleHint}</p>
+
+              <div class={divider}></div>
+
+              <div class="flex items-center gap-3">
+                <span
+                  class="flex min-w-[52px] shrink-0 flex-col items-center rounded-xl bg-brand-deep/80 px-2 py-2 leading-none text-white ring-1 ring-white/10"
+                  aria-hidden="true"
+                >
+                  <strong class="text-2xl font-black">{parts.day}</strong>
+                  <small class="mt-1 text-[0.6rem] font-extrabold tracking-[0.1em] text-brand-mint">{parts.month}</small>
+                </span>
+                <div>
+                  <strong class="block text-sm leading-snug text-white">{parts.fullDate}</strong>
+                  <small class="block text-xs text-slate-400">{parts.time} hrs · {event.venue.city.name}</small>
+                </div>
+              </div>
+
+              <div class={divider}></div>
+
+              <div class="flex flex-col gap-1.5 text-sm">
+                <span class="mb-0.5 text-[0.68rem] font-extrabold tracking-[0.12em] text-slate-400 uppercase">
+                  ¿Falta algún dato?
+                </span>
+                <a class={reportLink} href={`/reportar?event_id=${event.id}&report_type=price_update`}>Actualizar precios</a>
+                <a class={reportLink} href={`/reportar?event_id=${event.id}&report_type=sold_out`}>Marcar agotado</a>
+                <a class={reportLink} href={`/reportar?event_id=${event.id}&report_type=correction`}>Corregir información</a>
+              </div>
+            </div>
+
+            <a
+              class="inline-block px-1.5 py-1 text-sm font-bold text-brand-mint no-underline transition hover:text-white"
+              href="/eventos"
+            >
+              ← Volver a la cartelera
+            </a>
+          </aside>
+        </div>
+      </section>
+</Layout>

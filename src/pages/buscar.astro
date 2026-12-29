@@ -1,0 +1,249 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout
+  title="Buscar conciertos"
+  description="Busca conciertos por artista, ciudad o país en Latinoamérica: México, Colombia, Argentina, Chile, Bolivia, CDMX, Bogotá, Santiago y más."
+>
+  <section class="page-hero">
+    <div class="wrap">
+      <span class="eyebrow eyebrow--light">Búsqueda</span>
+      <h1>Busca tu próximo concierto</h1>
+      <p class="lead">
+        Por artista, ciudad o país: escribe “Shakira”, “Bogotá”, “CDMX” o “Colombia” y te
+        mostramos las fechas disponibles en la cartelera.
+      </p>
+
+      <p class="mt-5 mb-0 inline-flex max-w-2xl items-start gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 text-sm leading-relaxed text-slate-200 backdrop-blur">
+        <svg class="mt-0.5 size-4 shrink-0 text-brand-mint" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2.2"></circle>
+          <path d="m16.5 16.5 4.5 4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+        </svg>
+        <span>
+          Escribe en el <strong class="font-bold text-white">buscador de la barra superior</strong>.
+          Reconoce países (México, Brasil, Perú…), ciudades (CDMX, Bogotá, São Paulo…) y alias
+          frecuentes, sin importar acentos ni mayúsculas.
+        </span>
+      </p>
+    </div>
+  </section>
+
+  <section class="py-12 sm:py-14">
+    <div class="wrap">
+      <div data-buscar-content aria-live="polite">
+        <div class="flex items-center gap-2.5 text-sm text-slate-400" role="status">
+          <span class="size-2 animate-pulse rounded-full bg-brand-aqua" aria-hidden="true"></span>
+          Cargando búsqueda…
+        </div>
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  import { listCities, searchEvents } from '../lib/api';
+  import { countryName } from '../lib/format';
+  import {
+    alertHTML,
+    emptyStateHTML,
+    escapeHtml,
+    eventCardHTML,
+  } from '../lib/render';
+  import type { CitySummary, EventSummary } from '../lib/types';
+
+  interface CountryChip {
+    code: string;
+    name: string;
+    events: number;
+    cities: number;
+  }
+
+  const container = document.querySelector<HTMLElement>('[data-buscar-content]');
+  const CHIP = 'chip';
+
+  function chipLink(label: string, href: string, count?: number, alwaysShow = false): string {
+    const countHTML =
+      count !== undefined && (count > 0 || alwaysShow) ? ` <small>${count}</small>` : '';
+    return `<a class="${CHIP}" href="${escapeHtml(href)}">${escapeHtml(label)}${countHTML}</a>`;
+  }
+
+  function searchHref(term: string): string {
+    return `/buscar?q=${encodeURIComponent(term)}`;
+  }
+
+  async function initBuscar() {
+    if (!container) return;
+
+    const rawQuery = new URLSearchParams(window.location.search).get('q') || '';
+    const query = rawQuery.trim();
+    const canSearch = query.length >= 2 && query.length <= 100;
+    document.title = query ? `Resultados para "${query}" | LatamWhere` : 'Buscar conciertos | LatamWhere';
+
+    let apiError = '';
+    let results: EventSummary[] = [];
+    let cities: CitySummary[] = [];
+
+    const citiesPromise = listCities().catch(() => []);
+    const resultsPromise: Promise<EventSummary[]> = canSearch
+      ? searchEvents(query, 20)
+          .then((response) => response.data)
+          .catch((error) => {
+            apiError =
+              error instanceof Error
+                ? error.message
+                : 'No se pudo completar la búsqueda. Intenta nuevamente.';
+            return [];
+          })
+      : Promise.resolve([]);
+
+    [cities, results] = await Promise.all([citiesPromise, resultsPromise]);
+
+    const countryMap = new Map<string, CountryChip>();
+    for (const city of cities) {
+      const current = countryMap.get(city.country_code) ?? {
+        code: city.country_code,
+        name: countryName(city.country_code),
+        events: 0,
+        cities: 0,
+      };
+      current.events += city.upcoming_events;
+      current.cities += 1;
+      countryMap.set(city.country_code, current);
+    }
+    const activeCountries = [...countryMap.values()].sort((a, b) => {
+      if (b.events !== a.events) return b.events - a.events;
+      return a.name.localeCompare(b.name, 'es');
+    });
+    const fallbackCountries: CountryChip[] = [
+      { code: 'MX', name: 'México', events: 0, cities: 0 },
+      { code: 'CO', name: 'Colombia', events: 0, cities: 0 },
+      { code: 'AR', name: 'Argentina', events: 0, cities: 0 },
+      { code: 'CL', name: 'Chile', events: 0, cities: 0 },
+      { code: 'PE', name: 'Perú', events: 0, cities: 0 },
+      { code: 'BO', name: 'Bolivia', events: 0, cities: 0 },
+    ];
+    const countryChips = activeCountries.length > 0 ? activeCountries : fallbackCountries;
+    const cityChips = [...cities]
+      .sort((a, b) => {
+        if (b.upcoming_events !== a.upcoming_events) return b.upcoming_events - a.upcoming_events;
+        return a.name.localeCompare(b.name, 'es');
+      })
+      .slice(0, 12);
+
+    const countryChipsHTML = (limit: number) =>
+      countryChips
+        .slice(0, limit)
+        .map((country) => chipLink(country.name, searchHref(country.name), country.events))
+        .join('');
+    const cityChipsHTML = (limit: number) =>
+      cityChips
+        .slice(0, limit)
+        .map((city) => chipLink(city.name, searchHref(city.name), city.upcoming_events, true))
+        .join('');
+
+    if (apiError) {
+      container.innerHTML = alertHTML('error', 'No se pudo completar la búsqueda.', apiError);
+      return;
+    }
+
+    if (!query) {
+      container.innerHTML = `<div class="grid gap-8">
+        <div class="rounded-3xl border border-white/10 bg-white/[0.035] p-6 sm:p-8">
+          <span class="eyebrow">Sugerencias</span>
+          <h2 class="mb-2 text-2xl font-black sm:text-3xl">¿Qué quieres escuchar en vivo?</h2>
+          <p class="mb-6 max-w-[62ch] text-sm text-slate-400">
+            Escribe al menos 2 caracteres en el buscador de arriba para buscar por artista,
+            gira, recinto, ciudad o país. También puedes empezar por uno de estos destinos:
+          </p>
+
+          <div class="grid gap-6">
+            <div>
+              <h3 class="mb-3 text-[0.68rem] font-extrabold tracking-[0.18em] text-slate-400 uppercase">Países con cartelera</h3>
+              <div class="flex flex-wrap gap-2">${countryChipsHTML(countryChips.length)}</div>
+            </div>
+            ${
+              cityChips.length > 0
+                ? `<div>
+                    <h3 class="mb-3 text-[0.68rem] font-extrabold tracking-[0.18em] text-slate-400 uppercase">Ciudades populares</h3>
+                    <div class="flex flex-wrap gap-2">${cityChipsHTML(cityChips.length)}</div>
+                  </div>`
+                : ''
+            }
+          </div>
+        </div>
+      </div>`;
+      return;
+    }
+
+    if (query.length < 2) {
+      container.innerHTML = emptyStateHTML({
+        title: 'Escribe un poco más',
+        message: 'La búsqueda necesita al menos 2 caracteres para encontrar resultados.',
+        icon: '⌕',
+      });
+      return;
+    }
+
+    if (query.length > 100) {
+      container.innerHTML = emptyStateHTML({
+        title: 'Búsqueda demasiado larga',
+        message: 'Usa un término de hasta 100 caracteres.',
+        icon: '⌕',
+      });
+      return;
+    }
+
+    if (results.length === 0) {
+      const extraHtml = `<div class="mt-6 grid gap-4">
+        <div>
+          <p class="mb-2 text-center text-[0.64rem] font-extrabold tracking-[0.18em] text-slate-500 uppercase">Prueba por país</p>
+          <div class="flex flex-wrap justify-center gap-2">${countryChipsHTML(8)}</div>
+        </div>
+        ${
+          cityChips.length > 0
+            ? `<div>
+                <p class="mb-2 text-center text-[0.64rem] font-extrabold tracking-[0.18em] text-slate-500 uppercase">O por ciudad</p>
+                <div class="flex flex-wrap justify-center gap-2">${cityChipsHTML(8)}</div>
+              </div>`
+            : ''
+        }
+      </div>`;
+      container.innerHTML = emptyStateHTML({
+        title: `Sin resultados para "${query}"`,
+        message:
+          'No encontramos conciertos que coincidan con tu búsqueda. Revisa la ortografía o prueba con un país, una ciudad o un artista.',
+        actionHref: '/eventos',
+        actionLabel: 'Ver todos los eventos',
+        icon: '◌',
+        extraHtml,
+      });
+      return;
+    }
+
+    const hitLimit = results.length >= 20;
+    container.innerHTML = `
+      <div class="mb-7 flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <span class="eyebrow">Resultados</span>
+          <h2 class="mb-1.5 text-3xl font-black sm:text-4xl">
+            ${results.length} ${results.length === 1 ? 'concierto' : 'conciertos'} para “${escapeHtml(query)}”
+          </h2>
+          <p class="m-0 text-sm text-slate-400">
+            Ordenados por relevancia y fecha del evento.
+            ${hitLimit ? 'Mostrando hasta 20 resultados: afina con una ciudad o un artista.' : ''}
+          </p>
+        </div>
+        <a class="link-arrow" href="/eventos">Ver toda la cartelera →</a>
+      </div>
+
+      <div class="card-grid">${results.map(eventCardHTML).join('')}</div>
+
+      <div class="mt-12 rounded-3xl border border-white/10 bg-white/[0.035] p-5 sm:p-6">
+        <h3 class="mb-3 text-[0.68rem] font-extrabold tracking-[0.18em] text-slate-400 uppercase">Sigue explorando por país</h3>
+        <div class="flex flex-wrap gap-2">${countryChipsHTML(10)}</div>
+      </div>`;
+  }
+
+  void initBuscar();
+</script>

@@ -1,0 +1,134 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import EmptyState from '../../components/EmptyState.astro';
+import { listCities } from '../../lib/api';
+import { countryName, formatDate, initialOf } from '../../lib/format';
+import type { CitySummary } from '../../lib/types';
+
+// Si la API falla en el build, el error se propaga y no se publica un sitio incompleto.
+const cities: CitySummary[] = await listCities();
+
+const sorted = [...cities].sort((a, b) => {
+  if (b.upcoming_events !== a.upcoming_events) return b.upcoming_events - a.upcoming_events;
+  return a.name.localeCompare(b.name, 'es');
+});
+
+const countryCount = new Set(sorted.map((city) => city.country_code)).size;
+
+const countryMap = new Map<string, { code: string; name: string; events: number; cities: number }>();
+for (const city of cities) {
+  const current = countryMap.get(city.country_code) ?? {
+    code: city.country_code,
+    name: countryName(city.country_code),
+    events: 0,
+    cities: 0,
+  };
+  current.events += city.upcoming_events;
+  current.cities += 1;
+  countryMap.set(city.country_code, current);
+}
+const topCountries = [...countryMap.values()]
+  .sort((a, b) => (b.events !== a.events ? b.events - a.events : a.name.localeCompare(b.name, 'es')))
+  .slice(0, 10);
+
+const cityTones = [
+  'from-brand-cyan/30 via-brand-navy/65 to-brand-deep',
+  'from-brand-navy/85 via-brand-ink to-brand-deep',
+  'from-brand-aqua/20 via-brand-navy/55 to-brand-deep',
+  'from-brand-mint/15 via-brand-navy/45 to-brand-deep',
+  'from-brand-navy/80 via-brand-ink to-brand-deep',
+  'from-brand-cyan/20 via-brand-ink to-brand-deep',
+];
+---
+
+<Layout
+  title="Ciudades con conciertos"
+  description="Explora las ciudades de Latinoamérica con próximos conciertos y descubre qué eventos hay cerca de ti."
+>
+  <section class="page-hero">
+    <div class="wrap">
+      <span class="eyebrow eyebrow--light">Mapa sonoro</span>
+      <h1>Ciudades con conciertos</h1>
+      <p class="lead">
+        {sorted.length > 0
+          ? `${sorted.length} ciudades en ${countryCount} ${countryCount === 1 ? 'país' : 'países'} tienen música en vivo en cartelera. Elige una para ver sus próximos conciertos.`
+          : 'Cuando haya conciertos publicados, aquí verás las ciudades activas y su próxima fecha.'}
+      </p>
+    </div>
+  </section>
+
+  <section class="py-12 sm:py-14">
+    <div class="wrap">
+      {sorted.length > 0 && topCountries.length > 0 && (
+        <div class="mb-10 rounded-3xl border border-white/10 bg-white/[0.035] p-5 sm:p-6">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="m-0 text-[0.68rem] font-extrabold tracking-[0.18em] text-slate-400 uppercase">
+              Explora por país
+            </h2>
+            <a class="link-arrow" href="/eventos">Filtrar en la cartelera <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            {topCountries.map((country) => (
+              <a class="chip" href={`/eventos?country=${country.code}`}>
+                {country.name} <small>{country.events}</small>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {sorted.length > 0 ? (
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {sorted.map((city, index) => (
+            <a
+              class:list={[
+                'group relative flex min-h-[190px] flex-col overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br p-5 no-underline shadow-[0_24px_60px_-40px_rgba(0,0,0,0.9)] transition duration-300 hover:-translate-y-1.5 hover:border-brand-aqua/45 hover:shadow-[0_28px_60px_-26px_rgba(32,218,217,0.3)] sm:min-h-[206px] sm:p-6',
+                cityTones[index % cityTones.length],
+              ]}
+              href={`/ciudades/${city.slug}`}
+            >
+              <span
+                class="pointer-events-none absolute -right-3 -bottom-6 text-[7rem] leading-none font-black text-white/[0.07] transition duration-300 select-none group-hover:text-brand-aqua/15"
+                aria-hidden="true"
+              >
+                {initialOf(city.name)}
+              </span>
+              <span class="relative flex items-center justify-between gap-2.5">
+                <span class="text-[0.66rem] font-extrabold tracking-[0.16em] text-brand-mint uppercase">
+                  {countryName(city.country_code)}
+                </span>
+                <span
+                  class="grid size-8 place-items-center rounded-full border border-white/15 bg-white/10 text-sm text-white transition group-hover:border-brand-aqua/60 group-hover:bg-brand-aqua group-hover:text-brand-deep"
+                  aria-hidden="true"
+                >
+                  ↗
+                </span>
+              </span>
+              <h2 class="relative mt-3 mb-auto text-2xl font-black text-white sm:text-3xl">{city.name}</h2>
+              <div class="relative mt-5 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/15 pt-3.5">
+                <div class="flex flex-col leading-tight">
+                  <strong class="text-lg font-extrabold text-white">{city.upcoming_events}</strong>
+                  <span class="text-xs text-slate-300/75">
+                    {city.upcoming_events === 1 ? 'concierto' : 'conciertos'}
+                  </span>
+                </div>
+                <div class="flex flex-col leading-tight">
+                  <strong class="text-sm font-bold text-brand-mint">{formatDate(city.next_event_date, city.timezone)}</strong>
+                  <span class="text-xs text-slate-300/75">próximo evento</span>
+                </div>
+              </div>
+            </a>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          title="Aún no hay ciudades con eventos"
+          message="Las ciudades aparecen automáticamente cuando se publica un concierto en ellas."
+          actionHref="/eventos"
+          actionLabel="Ir a la cartelera"
+          icon="◉"
+        />
+      )}
+    </div>
+  </section>
+</Layout>
