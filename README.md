@@ -2,6 +2,9 @@
 
 Sitio público de **LatamWhere** (`https://animwhere.top`): cartelera de **conciertos en LATAM** con datos reales de la API (eventos, artistas, ciudades, recintos, precios referenciales, setlists y redes oficiales).
 
+- Repo frontend: <https://github.com/vladhuar/latamwhere-frontend>
+- Repo backend (API en Northflank): <https://github.com/vladhuar/latamwhere-backend>
+
 - **Astro 5** con `output: 'static'` y **Tailwind CSS 4**. No hay servidor Node ni SSR en producción: Cloudflare Pages sirve `dist/`.
 - **SSG con datos reales**: portada, `/ciudades`, `/eventos/{slug}`, `/artistas/{slug}` y la primera página de `/ciudades/{slug}` se generan en el build consultando la API. Si la API falla, el build falla y Pages conserva el despliegue anterior.
 - **Hidratado en el navegador**: `/eventos` (filtros país → ciudad y paginación), `/ciudades/{slug}?page>1`, `/buscar?q=`, `/reportar` y `/admin` consultan la API en cliente.
