@@ -1,0 +1,11 @@
+// Cloudflare Workers (sitio estático con Assets) para LatamWhere.
+// El build de Astro (npm run build) genera dist/ y "wrangler deploy" lo publica.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "latamwhere",
+  "compatibility_date": "2026-12-28",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}
