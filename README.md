@@ -65,13 +65,15 @@ Variables opcionales (todas se incrustan en el build; si se añaden o cambian en
 
 - **Páginas legales** (SSG con `src/components/LegalPage.astro`, enlazadas en el footer y en el sitemap):
   - `/sobre/` — qué es LatamWhere, qué ofrece y cómo se curan los datos.
-  - `/privacidad/` — responsable, datos tratados (reportes, correos, datos técnicos, almacenamiento local), finalidades, conservación, encargados (Cloudflare, Northflank, Neon, GitHub) y derechos.
-  - `/cookies/` — almacenamiento local técnico, cookies de infraestructura de Cloudflare, ausencia actual de analítica/publicidad y botón **Cambiar preferencias de cookies**.
+  - `/privacidad/` — responsable, datos tratados (reportes, correos, datos técnicos, almacenamiento local), finalidades, conservación, encargados (Cloudflare, Northflank, Neon, GitHub y Google Maps) y derechos.
+  - `/cookies/` — almacenamiento local técnico, cookies de infraestructura de Cloudflare, analítica sin cookies (Cloudflare Web Analytics), mapa de Google Maps solo tras consentimiento, ausencia actual de publicidad y botón **Cambiar preferencias de cookies**.
   - `/aviso-legal/` — titularidad, exactitud de la información, propiedad intelectual, enlaces y legislación aplicable.
   - `/terminos/` — condiciones de uso, reportes de la comunidad, publicidad, responsabilidad y cambios.
   - Titular: **LatamWhere Conciertos** · Contacto: **soporte@animwhere.top** · Última actualización: 30 de diciembre de 2026. Si cambian titular, país o correo, edita las páginas y la fecha.
 - **Consentimiento de cookies** (`src/components/CookieConsent.astro`, presente en todas las páginas): aviso inferior con **Aceptar** y **Rechazar** con la misma prominencia; guarda la decisión en `localStorage` (`latamwhere_cookie_consent`) y emite el evento `latamwhere:consent`. El enlace «Cambiar preferencias de cookies» de `/cookies/` borra la decisión y vuelve a mostrar el aviso. Sin JavaScript no se carga ningún script opcional.
-- **AdSense preparado pero inactivo**: sin `PUBLIC_ADSENSE_CLIENT`/`PUBLIC_ADSENSE_SLOT` válidos, `<AdSlot />` no renderiza nada y el loader de AdSense no se incluye en el HTML; ningún script de terceros se carga hoy. Con ambas variables:
+- **Mapa de Google Maps condicionado al consentimiento** (`src/pages/eventos/[slug].astro`): el iframe de Google Maps no está en el HTML inicial; solo se inyecta si `latamwhere_cookie_consent === 'accepted'` (o al pulsar **Ver mapa**). Si se rechaza, queda un marcador con el enlace externo «Abrir en Google Maps». Al cambiar la preferencia se añade o retira el iframe.
+- **Analítica de Cloudflare**: Cloudflare inyecta en el borde su beacon de **Cloudflare Web Analytics** (sin cookies ni almacenamiento local, `static.cloudflareinsights.com/beacon.min.js`). No forma parte del código del repo; si se desactiva en el panel de Cloudflare, desaparece. Está divulgada en `/privacidad/` y `/cookies/`.
+- **AdSense preparado pero inactivo**: sin `PUBLIC_ADSENSE_CLIENT`/`PUBLIC_ADSENSE_SLOT` válidos, `<AdSlot />` no renderiza nada y el loader de AdSense no se incluye en el HTML; hoy no hay anuncios ni scripts de AdSense. Con ambas variables:
   - El loader (`pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=…`) solo se inyecta si `latamwhere_cookie_consent === 'accepted'` (o al aceptar en la misma página).
   - `src/components/AdSlot.astro` pinta un bloque etiquetado «Publicidad» con `<ins class="adsbygoogle">` responsive en: portada (tras el hero), `/eventos/` (tras los filtros), ficha de evento (tras sectores y precios), artistas, `/ciudades/` y fichas de ciudad (al final). Nunca en `/admin`, `/buscar`, `/reportar` ni 404.
   - `/ads.txt` (`src/pages/ads.txt.ts`) publica `google.com, pub-…, DIRECT, f08c47fec0942fa0` cuando hay client ID; si no, queda vacío.
@@ -86,8 +88,8 @@ Variables opcionales (todas se incrustan en el build; si se añaden o cambian en
    - Usa **Inspección de URL → Solicitar indexación** en la portada, `/eventos/`, `/ciudades/` y algunas fichas representativas para acelerar el rastreo.
    - Las URL antiguas que devuelvan 404 salen del índice solas en las siguientes pasadas; no hace falta hacer nada más.
    - La herramienta **Cambio de dirección** solo aplica si el contenido migrara desde otro dominio con redirecciones 301; aquí no aplica porque el dominio es el mismo.
-4. Opcional: **Bing Webmaster Tools** (puede importar la propiedad desde Search Console) y **Cloudflare Web Analytics** (sin cookies).
-5. Cuando exista una cuenta de AdSense aprobada, añade `PUBLIC_ADSENSE_CLIENT` y `PUBLIC_ADSENSE_SLOT` en Cloudflare Pages y relanza el build (ver [Páginas legales, consentimiento y publicidad](#páginas-legales-consentimiento-y-publicidad)); hoy el sitio no carga scripts de terceros ni anuncios.
+4. Opcional: **Bing Webmaster Tools** (puede importar la propiedad desde Search Console). **Cloudflare Web Analytics** ya está activo (el beacon se inyecta desde Cloudflare, sin cookies).
+5. Cuando exista una cuenta de AdSense aprobada, añade `PUBLIC_ADSENSE_CLIENT` y `PUBLIC_ADSENSE_SLOT` en Cloudflare Pages y relanza el build (ver [Páginas legales, consentimiento y publicidad](#páginas-legales-consentimiento-y-publicidad)); hoy no hay anuncios ni scripts de AdSense.
 
 ## Despliegue en Cloudflare Pages
 
@@ -104,17 +106,17 @@ Variables opcionales (todas se incrustan en el build; si se añaden o cambian en
 5. **Dominio propio (`animwhere.top`)**:
    - El dominio ya usa nameservers de Cloudflare (`reese`/`virginia.ns.cloudflare.com`), así que la zona DNS ya está en Cloudflare.
    - El hosting anterior (AniList) ya no sirve `animwhere.top`; el dominio apunta al proyecto de Pages `latamwhere`.
-   - En el proyecto Pages añade los dominios personalizados `animwhere.top` y `www.animwhere.top`. Cloudflare crea los registros DNS y el certificado TLS. `www.animwhere.top` aún no tiene registro DNS: falta añadirlo como custom domain o crear un CNAME al proyecto Pages.
-   - Elige un solo canónico (recomendado: apex `https://animwhere.top`), pon `SITE_URL` con ese valor y redirige el otro host con 301 mediante una Redirect Rule de Cloudflare (`www.animwhere.top/*` → `https://animwhere.top/$1`) o Bulk Redirects.
+   - En el proyecto Pages están configurados los dominios personalizados `animwhere.top` y `www.animwhere.top`; Cloudflare crea los registros DNS y el certificado TLS.
+   - Canónico: apex `https://animwhere.top` (`SITE_URL`). Una Redirect Rule 301 de Cloudflare (`www.animwhere.top/*` → `https://animwhere.top/$1`, query string conservada) y **Always Use HTTPS** redirigen `www` y las peticiones HTTP al canónico; verificado en producción.
    - Si existían registros A/AAAA/CNAME antiguos para `animwhere.top` o `www` que no pertenezcan a Pages, elimínalos para que no compitan con el nuevo proyecto.
    - El correo del dominio usa **Cloudflare Email Routing** (`soporte@animwhere.top`): no borres los registros MX/TXT que gestiona Email Routing al limpiar DNS antiguos.
-6. Tras el corte, comprueba `/`, `/eventos`, una ficha de evento, `/buscar?q=shakira` y `/admin` en `https://animwhere.top`.
+6. Tras el corte, comprueba `/`, `/eventos/`, una ficha de evento, `/buscar/?q=shakira`, `/cookies/` y `/admin/` en `https://animwhere.top`. Todos los enlaces internos usan barra final para coincidir con la URL canónica y evitar redirecciones 308 de Pages.
 
 ### Notas de operación
 
-- Límites de Cloudflare Pages Free: peticiones estáticas gratis e ilimitadas, 500 builds/mes, 1 build concurrente, timeout de 20 min, 20.000 archivos y 25 MiB por archivo. El build actual genera ~316 páginas (219 eventos, 25 artistas, 65 ciudades y páginas base) y tarda ~1–2 minutos.
+- Límites de Cloudflare Pages Free: peticiones estáticas gratis e ilimitadas, 500 builds/mes, 1 build concurrente, timeout de 20 min, 20.000 archivos y 25 MiB por archivo. El build actual genera ~321 páginas (219 eventos, 25 artistas, 65 ciudades, páginas base e informativas/legales) y tarda ~1–2 minutos.
 - Trade-off aceptado: un evento nuevo aparece en `/eventos` o `/buscar` en cuanto la API lo devuelve, pero su ficha `/eventos/{slug}` puede dar 404 hasta el siguiente rebuild. Una ficha eliminada puede seguir servida como archivo estático hasta el siguiente rebuild.
-- Las páginas legales y el banner de consentimiento ya están publicados; la infraestructura de AdSense (`AdSlot`, loader condicionado al consentimiento y `ads.txt`) está lista pero inactiva hasta configurar las variables `PUBLIC_ADSENSE_*`. Hoy no hay scripts de terceros.
+- Las páginas legales, el banner de consentimiento y el mapa de Google Maps condicionado al consentimiento ya están publicados; la infraestructura de AdSense (`AdSlot`, loader condicionado al consentimiento y `ads.txt`) está lista pero inactiva hasta configurar las variables `PUBLIC_ADSENSE_*`. Los únicos recursos de terceros que pueden cargarse son el beacon sin cookies de Cloudflare Web Analytics (siempre) y el iframe de Google Maps en fichas de evento (solo tras aceptar).
 - Tras cada rebuild que añada o quite fichas, el `sitemap.xml` se regenera solo; para forzar a Google a releerlo puedes reenviarlo en Search Console.
 
 ## Rutas

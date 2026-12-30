@@ -48,9 +48,18 @@ import LegalPage from '../components/LegalPage.astro';
     diagnosticar errores.
   </p>
   <p>
-    No usamos herramientas de analítica ni redes publicitarias en este momento. Cuando se activen,
-    solo se cargarán después de que otorgues tu consentimiento mediante el banner de cookies y esta
-    política se actualizará para detallarlas.
+    Para medir de forma agregada las visitas usamos <strong>Cloudflare Web Analytics</strong>, una
+    herramienta que no utiliza cookies ni almacenamiento local y que no permite identificar a
+    visitantes individuales. No usamos redes publicitarias en este momento; si activamos anuncios o
+    analítica con cookies, solo se cargarán después de que otorgues tu consentimiento mediante el
+    banner de cookies y esta política se actualizará para detallarlas.
+  </p>
+  <p>
+    Algunas fichas de evento incluyen un mapa interactivo de <strong>Google Maps</strong> incrustado.
+    Ese mapa solo se carga si aceptas las cookies (o si pulsas «Ver mapa»); si no lo haces, verás un
+    aviso con un enlace externo para abrir la ubicación en Google Maps. Cuando el mapa se carga,
+    Google recibe datos técnicos de tu conexión (como la dirección IP) y puede establecer cookies
+    propias.
   </p>
 
   <h3>Almacenamiento local del navegador</h3>
@@ -98,13 +107,20 @@ import LegalPage from '../components/LegalPage.astro';
     infraestructura que actúan como encargados del tratamiento:
   </p>
   <ul>
-    <li><strong>Cloudflare</strong>: alojamiento del sitio estático, DNS y correo del dominio.</li>
+    <li>
+      <strong>Cloudflare</strong>: alojamiento del sitio estático, DNS, correo del dominio y
+      analítica agregada sin cookies (Cloudflare Web Analytics).
+    </li>
     <li><strong>Northflank</strong>: alojamiento de la API.</li>
     <li><strong>Neon</strong>: base de datos PostgreSQL donde se almacena la cartelera y los reportes.</li>
     <li><strong>GitHub</strong>: repositorios de código y ejecución del proceso de sincronización.</li>
+    <li>
+      <strong>Google</strong>: mapas incrustados en las fichas de evento, que solo se cargan si
+      aceptas las cookies o pulsas «Ver mapa».
+    </li>
   </ul>
   <p>
-    Si en el futuro se incorporan anuncios o analítica de terceros (por ejemplo, Google AdSense),
+    Si en el futuro se incorporan anuncios o analítica con cookies (por ejemplo, Google AdSense),
     esos proveedores podrán recibir datos técnicos y de uso solo después de tu consentimiento. La
     lista se actualizará en esta política y en la <a href="/cookies/">política de cookies</a>.
   </p>

@@ -440,14 +440,33 @@ const reportLink =
               </div>
 
               <figure class="m-0 mt-5 overflow-hidden rounded-2xl border border-white/10 bg-brand-deep/70">
-                <iframe
-                  class="block h-[250px] w-full border-0 sm:h-[300px]"
-                  src={mapEmbedURL}
-                  title={`Ubicación de ${event.venue.name} en ${city}, ${country}`}
-                  loading="lazy"
-                  referrerpolicy="no-referrer-when-downgrade"
-                  allowfullscreen
-                ></iframe>
+                <div
+                  data-map-embed
+                  data-map-src={mapEmbedURL}
+                  data-map-title={`Ubicación de ${event.venue.name} en ${city}, ${country}`}
+                >
+                  <div
+                    class="flex min-h-[250px] w-full flex-col items-center justify-center gap-3 px-6 py-8 text-center sm:min-h-[300px]"
+                    data-map-placeholder
+                  >
+                    <span
+                      class="grid size-11 place-items-center rounded-full bg-white/[0.06] text-brand-mint"
+                      aria-hidden="true"
+                    >
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z" stroke="currentColor" stroke-width="2"></path>
+                        <circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="2"></circle>
+                      </svg>
+                    </span>
+                    <p class="m-0 max-w-[48ch] text-sm leading-relaxed text-slate-300">
+                      El mapa interactivo se carga desde Google Maps. Acepta las cookies para verlo
+                      aquí o ábrelo directamente en Google Maps.
+                    </p>
+                    <button type="button" class="btn btn-outline-light btn-sm" data-map-accept>
+                      Ver mapa
+                    </button>
+                  </div>
+                </div>
                 <figcaption class="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-3.5 py-2.5 text-xs text-slate-400">
                   <span>Mapa de Google con la ubicación del recinto.</span>
                   <a
@@ -644,3 +663,72 @@ const reportLink =
         </div>
       </section>
 </Layout>
+
+<script>
+  // El mapa de Google Maps es un iframe de terceros: solo se carga si el
+  // usuario aceptó las cookies (o pulsa «Ver mapa»). Si rechaza, se mantiene el
+  // marcador con el enlace externo a Google Maps.
+  const CONSENT_KEY = 'latamwhere_cookie_consent';
+
+  function readConsent(): string | null {
+    try {
+      return window.localStorage.getItem(CONSENT_KEY);
+    } catch {
+      return null;
+    }
+  }
+
+  function saveConsent(value: string) {
+    try {
+      window.localStorage.setItem(CONSENT_KEY, value);
+    } catch {
+      // Sin almacenamiento disponible: la elección dura solo esta página.
+    }
+  }
+
+  function syncMapEmbeds(accepted: boolean) {
+    document.querySelectorAll<HTMLElement>('[data-map-embed]').forEach((box) => {
+      const existing = box.querySelector('iframe');
+      const placeholder = box.querySelector<HTMLElement>('[data-map-placeholder]');
+
+      if (accepted) {
+        if (existing) return;
+        const iframe = document.createElement('iframe');
+        iframe.className = 'block h-[250px] w-full border-0 sm:h-[300px]';
+        iframe.src = box.dataset.mapSrc || '';
+        iframe.title = box.dataset.mapTitle || 'Mapa de ubicación';
+        iframe.loading = 'lazy';
+        iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+        iframe.setAttribute('allowfullscreen', '');
+        if (placeholder) placeholder.style.display = 'none';
+        box.appendChild(iframe);
+      } else if (existing) {
+        existing.remove();
+        if (placeholder) placeholder.style.display = '';
+      }
+    });
+  }
+
+  function initMapEmbeds() {
+    syncMapEmbeds(readConsent() === 'accepted');
+
+    window.addEventListener('latamwhere:consent', (event) => {
+      syncMapEmbeds((event as CustomEvent<string | null>).detail === 'accepted');
+    });
+
+    document.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target.closest('[data-map-accept]') : null;
+      if (!target) return;
+      saveConsent('accepted');
+      const banner = document.getElementById('cookie-consent');
+      if (banner) banner.hidden = true;
+      window.dispatchEvent(new CustomEvent('latamwhere:consent', { detail: 'accepted' }));
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initMapEmbeds);
+  } else {
+    initMapEmbeds();
+  }
+</script>
