@@ -23,7 +23,11 @@ export interface CityFirstPage {
   total: number;
 }
 
-let catalogPromise: Promise<BuildCatalog> | null = null;
+// Caché compartida entre rutas (páginas y sitemap) dentro del mismo proceso de
+// build; se libera si la carga falla para permitir reintentos.
+const globalCache = globalThis as typeof globalThis & {
+  __latamwhereBuildCatalog?: Promise<BuildCatalog>;
+};
 
 async function fetchBuildCatalog(): Promise<BuildCatalog> {
   const [pages, cities] = await Promise.all([listEventPages(), listCities()]);
@@ -71,10 +75,13 @@ async function fetchBuildCatalog(): Promise<BuildCatalog> {
 // Catálogo compartido por las rutas dinámicas del build: fichas de evento,
 // artistas derivados de esas fichas y ciudades activas.
 export function loadBuildCatalog(): Promise<BuildCatalog> {
-  if (!catalogPromise) {
-    catalogPromise = fetchBuildCatalog();
+  if (!globalCache.__latamwhereBuildCatalog) {
+    globalCache.__latamwhereBuildCatalog = fetchBuildCatalog().catch((error) => {
+      globalCache.__latamwhereBuildCatalog = undefined;
+      throw error;
+    });
   }
-  return catalogPromise;
+  return globalCache.__latamwhereBuildCatalog;
 }
 
 export async function loadCityFirstPages(limit: number): Promise<CityFirstPage[]> {

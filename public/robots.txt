@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /reportar
+Disallow: /reportar/
+Disallow: /buscar
+Disallow: /buscar/
+
+Sitemap: https://animwhere.top/sitemap.xml

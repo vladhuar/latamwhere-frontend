@@ -1,6 +1,15 @@
 ---
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import {
+  DEFAULT_OG_IMAGE,
+  DEFAULT_OG_IMAGE_ALT,
+  SITE_NAME,
+  absoluteUrl,
+  serializeJsonLd,
+  siteOrigin,
+  type JsonLdObject,
+} from '../lib/seo';
 import '../styles/global.css';
 
 interface Props {
@@ -8,18 +17,33 @@ interface Props {
   description?: string;
   keywords?: string;
   noindex?: boolean;
+  // Imagen social opcional (foto del artista, etc.). Si falta se usa /og-image.png.
+  image?: string | null;
+  imageAlt?: string;
+  // Uno o varios bloques JSON-LD que se inyectan en el <head>.
+  jsonLd?: JsonLdObject | JsonLdObject[];
 }
 
-const BRAND = 'LatamWhere';
+const BRAND = SITE_NAME;
 const {
   title = 'LatamWhere — Conciertos en LATAM: fechas, recintos y precios',
   description = 'Descubre conciertos en LATAM: próximos conciertos, fechas, recintos y precios referenciales de música en vivo en Latinoamérica.',
   keywords = 'conciertos en latam, conciertos en latinoamérica, cartelera de conciertos, conciertos 2026, conciertos 2027, fechas de conciertos, entradas para conciertos, música en vivo',
   noindex = false,
+  image = null,
+  imageAlt,
+  jsonLd = [],
 } = Astro.props;
 
 const fullTitle = title.includes(BRAND) ? title : `${title} | ${BRAND}`;
-const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin);
+const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
+const canonical = new URL(Astro.url.pathname, `${origin}/`);
+// La página 404 se sirve para cualquier URL inexistente: no debe declarar canónica propia.
+const showCanonical = !/^\/404(?:\/|\.html)?$/.test(Astro.url.pathname);
+const hasCustomImage = Boolean(image);
+const ogImage = absoluteUrl(origin, image || DEFAULT_OG_IMAGE);
+const ogImageAlt = imageAlt || DEFAULT_OG_IMAGE_ALT;
+const jsonLdBlocks = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
 ---
 
 <!doctype html>
@@ -32,17 +56,43 @@ const canonical = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin);
     <meta name="color-scheme" content="dark" />
     <meta name="description" content={description} />
     <meta name="keywords" content={keywords} />
-    {noindex && <meta name="robots" content="noindex, nofollow" />}
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {
+      noindex ? (
+        <meta name="robots" content="noindex, nofollow" />
+      ) : (
+        <meta name="robots" content="index, follow, max-image-preview:large" />
+      )
+    }
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/favicon-16x16.png" sizes="16x16" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="canonical" href={canonical.href} />
+    {showCanonical && <link rel="canonical" href={canonical.href} />}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={BRAND} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
+    {showCanonical && <meta property="og:url" content={canonical.href} />}
     <meta property="og:locale" content="es_LA" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    {!hasCustomImage && <meta property="og:image:width" content="1200" />}
+    {!hasCustomImage && <meta property="og:image:height" content="630" />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
     <title>{fullTitle}</title>
+    {
+      jsonLdBlocks.map((block) => (
+        <script is:inline type="application/ld+json" set:html={serializeJsonLd(block)} />
+      ))
+    }
   </head>
   <body>
     <a class="skip-link" href="#contenido">Saltar al contenido</a>

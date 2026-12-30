@@ -1,11 +1,19 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { LATAM_COUNTRIES } from '../../lib/format';
+import { breadcrumbLd, siteOrigin } from '../../lib/seo';
+
+const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
+const eventosJsonLd = breadcrumbLd(origin, [
+  { name: 'Inicio', path: '/' },
+  { name: 'Eventos', path: '/eventos' },
+]);
 ---
 
 <Layout
   title="Cartelera de conciertos"
   description="Explora los próximos conciertos en Latinoamérica por país y ciudad: fechas, recintos y precios referenciales."
+  jsonLd={eventosJsonLd}
 >
   <section class="page-hero">
     <div class="wrap">

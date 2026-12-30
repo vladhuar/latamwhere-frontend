@@ -7,6 +7,13 @@ import ArtistLinks from '../../components/ArtistLinks.astro';
 import { loadBuildCatalog } from '../../lib/build';
 import { initialOf } from '../../lib/format';
 import type { ArtistRef, EventSummary } from '../../lib/types';
+import {
+  absoluteUrl,
+  breadcrumbLd,
+  pageUrl,
+  siteOrigin,
+  type JsonLdObject,
+} from '../../lib/seo';
 
 // Un artista por cada artista único presente en las fichas públicas del
 // catálogo; sus próximos conciertos se derivan de esas mismas fichas.
@@ -27,11 +34,41 @@ const { artist, events } = Astro.props as Props;
 const image = artist.image_url || null;
 const initial = initialOf(artist.name);
 const upcomingCount = events.length;
+
+const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
+const artistPath = `/artistas/${artist.slug}`;
+const artistDescription =
+  artist.bio_es ||
+  `Próximos conciertos de ${artist.name} en Latinoamérica: fechas, ciudades y recintos.`;
+const sameAs = (artist.links ?? []).map((link) => link.url).filter(Boolean);
+
+const musicGroupLd: JsonLdObject = {
+  '@context': 'https://schema.org',
+  '@type': 'MusicGroup',
+  name: artist.name,
+  url: pageUrl(origin, artistPath),
+  description: artistDescription,
+  genre: artist.genre || undefined,
+  image: image ? absoluteUrl(origin, image) : undefined,
+  sameAs: sameAs.length > 0 ? sameAs : undefined,
+};
+
+const artistJsonLd: JsonLdObject[] = [
+  musicGroupLd,
+  breadcrumbLd(origin, [
+    { name: 'Inicio', path: '/' },
+    { name: 'Eventos', path: '/eventos' },
+    { name: artist.name, path: artistPath },
+  ]),
+];
 ---
 
 <Layout
   title={`${artist.name} — Próximos conciertos`}
   description={`Próximos conciertos de ${artist.name} en Latinoamérica: fechas, ciudades y recintos.`}
+  image={image}
+  imageAlt={image ? `Imagen de ${artist.name}` : undefined}
+  jsonLd={artistJsonLd}
 >
   <section class="page-hero">
     {image && (

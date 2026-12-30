@@ -12,6 +12,10 @@ import {
   initialOf,
 } from '../lib/format';
 import type { ArtistRef, CitySummary, EventSummary } from '../lib/types';
+import { organizationLd, siteOrigin, websiteLd } from '../lib/seo';
+
+const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
+const homeJsonLd = [organizationLd(origin), websiteLd(origin)];
 
 // Portada generada en el build con datos reales: si la API falla, el build falla.
 const [eventsResponse, citiesResponse] = await Promise.all([
@@ -82,7 +86,7 @@ const sectionLink =
 const searchChip = 'chip chip--light';
 ---
 
-<Layout>
+<Layout jsonLd={homeJsonLd}>
   <section class="wrap pt-5 sm:pt-7">
     <div class="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[linear-gradient(125deg,#14457f_0%,#121b2e_48%,#0d2c4f_100%)] shadow-[0_44px_100px_-55px_rgba(0,0,0,0.95)]">
       <div class="pointer-events-none absolute -top-36 right-[-4rem] size-[30rem] rounded-full bg-brand-cyan/25 blur-3xl" aria-hidden="true"></div>

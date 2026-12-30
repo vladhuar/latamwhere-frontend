@@ -7,6 +7,7 @@ import Pagination from '../../components/Pagination.astro';
 import { loadCityFirstPages, type CityFirstPage } from '../../lib/build';
 import { countryName, formatDate } from '../../lib/format';
 import type { EventSummary } from '../../lib/types';
+import { breadcrumbLd, pageUrl, siteOrigin, type JsonLdObject } from '../../lib/seo';
 
 const LIMIT = 12;
 
@@ -29,11 +30,55 @@ interface Props {
 
 const { city, events, total } = Astro.props as Props;
 const country = countryName(city.country_code);
+
+const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
+const cityPath = `/ciudades/${city.slug}`;
+const cityDescription = `Próximos conciertos en ${city.name}, ${country}: fechas, recintos y precios referenciales.`;
+
+const cityJsonLd: JsonLdObject[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: `Conciertos en ${city.name}`,
+    url: pageUrl(origin, cityPath),
+    description: cityDescription,
+    inLanguage: 'es',
+    isPartOf: { '@id': `${origin}/#website` },
+    about: {
+      '@type': 'City',
+      name: city.name,
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: city.name,
+        addressCountry: city.country_code,
+      },
+    },
+    mainEntity:
+      events.length > 0
+        ? {
+            '@type': 'ItemList',
+            numberOfItems: events.length,
+            itemListElement: events.map((event, index) => ({
+              '@type': 'ListItem',
+              position: index + 1,
+              url: pageUrl(origin, `/eventos/${event.slug}`),
+              name: event.title,
+            })),
+          }
+        : undefined,
+  },
+  breadcrumbLd(origin, [
+    { name: 'Inicio', path: '/' },
+    { name: 'Ciudades', path: '/ciudades' },
+    { name: city.name, path: cityPath },
+  ]),
+];
 ---
 
 <Layout
   title={`Conciertos en ${city.name}`}
-  description={`Próximos conciertos en ${city.name}, ${country}: fechas, recintos y precios referenciales.`}
+  description={cityDescription}
+  jsonLd={cityJsonLd}
 >
   <section class="page-hero">
     <div class="wrap">

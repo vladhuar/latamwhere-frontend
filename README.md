@@ -9,7 +9,7 @@ Sitio público de **LatamWhere** (`https://animwhere.top`): cartelera de **conci
 - **SSG con datos reales**: portada, `/ciudades`, `/eventos/{slug}`, `/artistas/{slug}` y la primera página de `/ciudades/{slug}` se generan en el build consultando la API. Si la API falla, el build falla y Pages conserva el despliegue anterior.
 - **Hidratado en el navegador**: `/eventos` (filtros país → ciudad y paginación), `/ciudades/{slug}?page>1`, `/buscar?q=`, `/reportar` y `/admin` consultan la API en cliente.
 - Paleta `#121b2e`, `#14457f`, `#20bbd8`, `#20dad9`, `#8be9e7`; Figtree + Bricolage Grotesque autoalojadas en `public/fonts/`.
-- SEO base en `src/layouts/Layout.astro`: título, descripción, `keywords` con «conciertos en latam» y variantes, Open Graph y canonical con `SITE_URL`.
+- SEO en `src/layouts/Layout.astro` + `src/lib/seo.ts`: título, descripción, `keywords` con «conciertos en latam» y variantes, canonical, Open Graph/Twitter, `robots`, JSON-LD, favicon de marca (monograma **LW**), `robots.txt` y `sitemap.xml` generado en el build (ver [SEO y datos estructurados](#seo-y-datos-estructurados)).
 
 ## Desarrollo local
 
@@ -37,6 +37,32 @@ npm run preview    # sirve dist/ en http://localhost:4321
 
 `PUBLIC_API_BASE_URL` y `SITE_URL` se incrustan en el build: si cambian, hay que volver a compilar. No existe `API_BASE_URL` ni servidor Astro en ejecución. El cliente HTTP usa timeout de 15 s y mensajes de error genéricos sin URLs locales.
 
+## SEO y datos estructurados
+
+- **Metadatos** (`src/layouts/Layout.astro`): título, descripción, keywords, canonical y `og:url` con `SITE_URL`; `robots` = `index, follow, max-image-preview:large` en páginas públicas y `noindex, nofollow` en `/admin`, `/buscar`, `/reportar` y 404 (el 404 no declara canónica). Open Graph (`og:image` 1200×630 por defecto `/og-image.png`; en fichas de evento y artistas se usa la foto del artista si existe) y Twitter Card `summary_large_image`.
+- **JSON-LD** (`src/lib/seo.ts`):
+  - Portada: `Organization` + `WebSite` (con `SearchAction` a `/buscar/?q=`) y correo `soporte@animwhere.top`.
+  - Ficha de evento (`/eventos/{slug}`): `MusicEvent` (fecha, recinto, artista, oferta si hay ticketera) + `BreadcrumbList`.
+  - Artista (`/artistas/{slug}`): `MusicGroup` (género, imagen, biografía, `sameAs` con sus redes) + `BreadcrumbList`.
+  - Ciudades (`/ciudades`, `/ciudades/{slug}`): `CollectionPage` + `ItemList` + `BreadcrumbList`.
+  - `/eventos`: `BreadcrumbList`.
+- **`/sitemap.xml`** (`src/pages/sitemap.xml.ts`): se genera en el build con el catálogo real (portada, `/eventos/`, `/ciudades/`, fichas de evento, artistas y ciudades; ~312 URLs con `lastmod`). Excluye `/admin`, `/buscar`, `/reportar` y 404.
+- **`/robots.txt`** (`public/robots.txt`): permite el sitio público, bloquea `/admin`, `/buscar` y `/reportar` y declara `Sitemap: https://animwhere.top/sitemap.xml`.
+- **Cabeceras** (`public/_headers`, sintaxis de Cloudflare Pages): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, HSTS y caché larga para `/_astro/*` (inmutable), `/fonts/*`, `/og-image.png` y `/favicon.ico`.
+- **Favicon e iconos**: monograma **LW** (cuadrado redondeado con degradado cian→aqua→mint y trazo `#121b2e`) en `favicon.svg`, `favicon.ico` (16/32/48), `favicon-16x16.png`, `favicon-32x32.png`, `favicon-48x48.png`, `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png`, `site.webmanifest` y `og-image.png`. El mismo monograma se usa en el logo del header y del footer.
+- **Regenerar recursos de marca**: `node scripts/generate-brand-assets.mjs` (utilidad local, no forma parte del build; requiere `sharp`, `playwright-core` del helper del backend y Chrome/Chromium local o `CHROME_PATH`).
+
+### Indexación en Google (Search Console)
+
+1. Añade la propiedad de **dominio** `animwhere.top` en [Google Search Console](https://search.google.com/search-console) y verifícala con un registro TXT en Cloudflare DNS (la zona ya está en Cloudflare).
+2. Envía `https://animwhere.top/sitemap.xml` en **Sitemaps**.
+3. El dominio ya estuvo indexado con otra plataforma (AniList). Google irá sustituyendo las URL antiguas a medida que rastree el sitio nuevo:
+   - Usa **Inspección de URL → Solicitar indexación** en la portada, `/eventos/`, `/ciudades/` y algunas fichas representativas para acelerar el rastreo.
+   - Las URL antiguas que devuelvan 404 salen del índice solas en las siguientes pasadas; no hace falta hacer nada más.
+   - La herramienta **Cambio de dirección** solo aplica si el contenido migrara desde otro dominio con redirecciones 301; aquí no aplica porque el dominio es el mismo.
+4. Opcional: **Bing Webmaster Tools** (puede importar la propiedad desde Search Console) y **Cloudflare Web Analytics** (sin cookies).
+5. `ads.txt` y `PUBLIC_ADSENSE_CLIENT` se añadirán cuando exista una cuenta de AdSense aprobada; hoy el sitio no carga scripts de terceros ni anuncios.
+
 ## Despliegue en Cloudflare Pages
 
 1. Crea el proyecto Pages conectado al repositorio GitHub de este frontend.
@@ -51,18 +77,19 @@ npm run preview    # sirve dist/ en http://localhost:4321
 4. Crea un **Deploy Hook** en Pages y define `CLOUDFLARE_DEPLOY_HOOK_URL` en la API, el worker y `cmd/artist-links` para regenerar las fichas cuando cambian datos públicos.
 5. **Dominio propio (`animwhere.top`)**:
    - El dominio ya usa nameservers de Cloudflare (`reese`/`virginia.ns.cloudflare.com`), así que la zona DNS ya está en Cloudflare.
-   - Antes del corte, retira el dominio del hosting anterior (proyecto de Pages/Worker/Vercel/Netlify o el repo que lo publique). El sitio anterior sigue respondiendo desde Cloudflare con cabeceras de AniList; hay que localizar qué proyecto/registro lo sirve y eliminarlo o desactivarlo.
-   - En el proyecto nuevo de Pages añade los dominios personalizados `animwhere.top` y `www.animwhere.top`. Cloudflare crea los registros DNS y el certificado TLS.
+   - El hosting anterior (AniList) ya no sirve `animwhere.top`; el dominio apunta al proyecto de Pages `latamwhere`.
+   - En el proyecto Pages añade los dominios personalizados `animwhere.top` y `www.animwhere.top`. Cloudflare crea los registros DNS y el certificado TLS. `www.animwhere.top` aún no tiene registro DNS: falta añadirlo como custom domain o crear un CNAME al proyecto Pages.
    - Elige un solo canónico (recomendado: apex `https://animwhere.top`), pon `SITE_URL` con ese valor y redirige el otro host con 301 mediante una Redirect Rule de Cloudflare (`www.animwhere.top/*` → `https://animwhere.top/$1`) o Bulk Redirects.
    - Si existían registros A/AAAA/CNAME antiguos para `animwhere.top` o `www` que no pertenezcan a Pages, elimínalos para que no compitan con el nuevo proyecto.
-   - No hay correo en el dominio: no hace falta conservar MX/SPF/DKIM/DMARC.
+   - El correo del dominio usa **Cloudflare Email Routing** (`soporte@animwhere.top`): no borres los registros MX/TXT que gestiona Email Routing al limpiar DNS antiguos.
 6. Tras el corte, comprueba `/`, `/eventos`, una ficha de evento, `/buscar?q=shakira` y `/admin` en `https://animwhere.top`.
 
 ### Notas de operación
 
 - Límites de Cloudflare Pages Free: peticiones estáticas gratis e ilimitadas, 500 builds/mes, 1 build concurrente, timeout de 20 min, 20.000 archivos y 25 MiB por archivo. El build actual genera ~316 páginas (219 eventos, 25 artistas, 65 ciudades y páginas base) y tarda ~1–2 minutos.
 - Trade-off aceptado: un evento nuevo aparece en `/eventos` o `/buscar` en cuanto la API lo devuelve, pero su ficha `/eventos/{slug}` puede dar 404 hasta el siguiente rebuild. Una ficha eliminada puede seguir servida como archivo estático hasta el siguiente rebuild.
-- Los anuncios (AdSense u otra red) se añadirán en una fase posterior; hoy no hay scripts de terceros ni CMP.
+- Los anuncios (AdSense u otra red), las páginas legales y el banner de consentimiento se añadirán en una fase posterior; hoy no hay scripts de terceros ni CMP.
+- Tras cada rebuild que añada o quite fichas, el `sitemap.xml` se regenera solo; para forzar a Google a releerlo puedes reenviarlo en Search Console.
 
 ## Rutas
 
@@ -77,19 +104,24 @@ npm run preview    # sirve dist/ en http://localhost:4321
 | `/artistas/{slug}` | SSG | Página por artista único del catálogo: próximos conciertos, género, biografía y redes oficiales |
 | `/reportar?report_type=&event_id=` | Cliente | Formulario ciudadano de reportes |
 | `/admin` | Cliente | Panel de administración (no indexado, sin enlace en la navegación pública). Token en `localStorage` (`latamwhere_admin_token`) y cabecera `X-Admin-Token` |
+| `/sitemap.xml` | Build | Sitemap estático con todas las páginas públicas indexables y `lastmod` |
+| `/robots.txt` | Estático | Reglas de rastreo y referencia al sitemap |
 
 ## Estructura
 
 ```
 astro.config.mjs        output static, site desde SITE_URL, Tailwind como plugin de Vite
-public/                 favicon, fuentes woff2 autoalojadas
+public/                 favicons/iconos, og-image.png, site.webmanifest, robots.txt, _headers,
+                        fuentes woff2 autoalojadas
+scripts/                generate-brand-assets.mjs (utilidad local para regenerar iconos y OG)
 src/
-  pages/                inicio, eventos, artistas, ciudades, buscar, reportar, admin, 404
+  pages/                inicio, eventos, artistas, ciudades, buscar, reportar, admin, 404,
+                        sitemap.xml.ts
   components/           Header (sidebar + topbar + nav móvil), Footer, EventCard, Shelf, SeatMap,
                         ArtistLinks, StatusBadge, Pagination, EmptyState
-  layouts/Layout.astro  layout base, SEO/Open Graph, keywords y fallback de imágenes
-  lib/                  tipos de la API, cliente HTTP con timeout, helpers de build (SSG),
-                        render HTML escapado para listados en cliente y utilidades de formato/fechas
+  layouts/Layout.astro  layout base: metas, Open Graph/Twitter, canonical, JSON-LD, favicons
+  lib/                  api (cliente HTTP), build (catálogo SSG), seo (schema.org y URLs),
+                        format, render, types
   styles/global.css     Tailwind CSS v4 (@theme con la paleta) y componentes
 ```
 

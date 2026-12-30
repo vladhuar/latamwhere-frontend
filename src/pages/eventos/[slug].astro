@@ -16,6 +16,14 @@ import {
   statusMeta,
 } from '../../lib/format';
 import type { EventDetail } from '../../lib/types';
+import {
+  DEFAULT_OG_IMAGE,
+  absoluteUrl,
+  breadcrumbLd,
+  pageUrl,
+  siteOrigin,
+  type JsonLdObject,
+} from '../../lib/seo';
 
 // Una página estática por cada ficha pública (próximos, cancelados y
 // finalizados dentro del plazo de gracia) usando datos reales en el build.
@@ -80,10 +88,19 @@ const noTicketMessage =
         ? 'Los boletos todavía no están a la venta.'
         : 'Aún no hay un enlace oficial de boletos para este evento.';
 
-const jsonLd = {
+const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
+const eventPath = `/eventos/${event.slug}`;
+const eventUrl = pageUrl(origin, eventPath);
+const eventDescription = `${event.artist.name} en ${event.venue.name}, ${city} (${country}). ${formatDateTime(event.event_date, tz)}.`;
+const socialImage = event.artist.image_url || event.seatmap_image_url || null;
+const ogImage = absoluteUrl(origin, socialImage || DEFAULT_OG_IMAGE);
+
+const musicEventLd: JsonLdObject = {
   '@context': 'https://schema.org',
   '@type': 'MusicEvent',
   name: event.title,
+  description: eventDescription,
+  url: eventUrl,
   startDate: event.event_date,
   eventStatus:
     event.status === 'CANCELLED'
@@ -100,11 +117,12 @@ const jsonLd = {
       addressCountry: event.venue.city.country_code,
     },
   },
-  image: event.artist.image_url || event.seatmap_image_url || undefined,
+  image: ogImage,
   performer: {
     '@type': 'MusicGroup',
     name: event.artist.name,
-    image: event.artist.image_url || undefined,
+    url: pageUrl(origin, `/artistas/${event.artist.slug}`),
+    image: event.artist.image_url ? absoluteUrl(origin, event.artist.image_url) : undefined,
   },
   offers:
     event.ticket_url && event.status !== 'CANCELLED' && event.status !== 'PAST'
@@ -121,6 +139,16 @@ const jsonLd = {
       : undefined,
 };
 
+const eventJsonLd: JsonLdObject[] = [
+  musicEventLd,
+  breadcrumbLd(origin, [
+    { name: 'Inicio', path: '/' },
+    { name: 'Eventos', path: '/eventos' },
+    { name: city, path: `/ciudades/${event.venue.city.slug}` },
+    { name: event.title, path: eventPath },
+  ]),
+];
+
 const factLabel =
   'mb-0.5 text-[0.68rem] font-extrabold uppercase tracking-[0.1em] text-slate-400';
 const factValue = 'm-0 text-[0.95rem] font-semibold text-slate-100';
@@ -134,10 +162,11 @@ const reportLink =
 
 <Layout
   title={`${event.title} — ${event.artist.name}`}
-  description={`${event.artist.name} en ${event.venue.name}, ${city} (${country}). ${formatDateTime(event.event_date, tz)}.`}
+  description={eventDescription}
+  image={socialImage}
+  imageAlt={socialImage ? `${event.artist.name} en ${event.venue.name}, ${city}` : undefined}
+  jsonLd={eventJsonLd}
 >
-      <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
-
       <section class="relative overflow-hidden border-b border-white/10 text-white">
         <div class="absolute inset-0 bg-[linear-gradient(135deg,#0e2848_0%,#121b2e_52%,#0c1424_100%)]" aria-hidden="true"></div>
         <div class="pointer-events-none absolute -top-32 right-[-6rem] size-[28rem] rounded-full bg-brand-cyan/20 blur-3xl" aria-hidden="true"></div>
