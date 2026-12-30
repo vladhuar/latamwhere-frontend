@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import EmptyState from '../../components/EmptyState.astro';
+import AdSlot from '../../components/AdSlot.astro';
 import { listCities } from '../../lib/api';
 import { countryName, formatDate, initialOf } from '../../lib/format';
 import type { CitySummary } from '../../lib/types';
@@ -162,6 +163,8 @@ const ciudadesJsonLd: JsonLdObject[] = [
           icon="◉"
         />
       )}
+
+      <AdSlot class="mt-10" />
     </div>
   </section>
 </Layout>

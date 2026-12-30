@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import EventCard from '../components/EventCard.astro';
 import EmptyState from '../components/EmptyState.astro';
 import Shelf from '../components/Shelf.astro';
+import AdSlot from '../components/AdSlot.astro';
 import { listCities, listEvents } from '../lib/api';
 import {
   countryName,
@@ -256,6 +257,8 @@ const searchChip = 'chip chip--light';
       </div>
     </div>
   </section>
+
+  <AdSlot class="wrap mt-10" />
 
   {events.length === 0 && (
     <div class="wrap mt-12">

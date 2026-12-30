@@ -1,12 +1,15 @@
 ---
+import { CONTACT_EMAIL } from '../lib/seo';
+
 const year = new Date().getFullYear();
 const footerLink = 'text-sm text-slate-400 no-underline transition hover:text-brand-mint';
+const columnTitle = 'm-0 text-[0.68rem] font-extrabold tracking-[0.16em] text-white uppercase';
 ---
 
 <footer class="mt-auto border-t border-white/[0.07] bg-brand-deep/70 text-slate-400">
   <div class="wrap py-10 pb-28 lg:pb-8">
-    <div class="grid gap-8 border-b border-white/[0.07] pb-7 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
-      <div>
+    <div class="grid gap-8 border-b border-white/[0.07] pb-7 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]">
+      <div class="sm:col-span-2 md:col-span-3 lg:col-span-1">
         <a class="mb-3 inline-flex items-center gap-2.5 text-[1.05rem] font-black tracking-tight text-white no-underline" href="/">
           <span class="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-brand-cyan via-brand-aqua to-brand-mint text-brand-deep" aria-hidden="true">
             <svg width="21" height="21" viewBox="0 0 64 64" fill="none" aria-hidden="true">
@@ -20,10 +23,13 @@ const footerLink = 'text-sm text-slate-400 no-underline transition hover:text-br
           Conciertos en LATAM: la cartelera de música en vivo de Latinoamérica con próximos
           conciertos, recintos, precios referenciales y datos útiles para planear tu próxima noche.
         </p>
+        <a class="mt-3 inline-block text-sm font-semibold text-brand-mint no-underline transition hover:text-white" href={`mailto:${CONTACT_EMAIL}`}>
+          {CONTACT_EMAIL}
+        </a>
       </div>
 
       <div class="flex flex-col items-start gap-2">
-        <h4 class="m-0 text-[0.68rem] font-extrabold tracking-[0.16em] text-white uppercase">Descubre</h4>
+        <h4 class={columnTitle}>Descubre</h4>
         <a class={footerLink} href="/">Inicio</a>
         <a class={footerLink} href="/buscar">Buscar</a>
         <a class={footerLink} href="/eventos">Toda la cartelera</a>
@@ -31,23 +37,32 @@ const footerLink = 'text-sm text-slate-400 no-underline transition hover:text-br
       </div>
 
       <div class="flex flex-col items-start gap-2">
-        <h4 class="m-0 text-[0.68rem] font-extrabold tracking-[0.16em] text-white uppercase">Comunidad</h4>
+        <h4 class={columnTitle}>Comunidad</h4>
         <a class={footerLink} href="/reportar?report_type=new_event">Agregar evento nuevo</a>
         <a class={footerLink} href="/reportar?report_type=price_update">Actualizar precios</a>
         <a class={footerLink} href="/reportar?report_type=correction">Corregir datos</a>
       </div>
 
       <div class="flex flex-col items-start gap-2">
-        <h4 class="m-0 text-[0.68rem] font-extrabold tracking-[0.16em] text-white uppercase">Países</h4>
+        <h4 class={columnTitle}>Países</h4>
         <a class={footerLink} href="/buscar?q=M%C3%A9xico">México</a>
         <a class={footerLink} href="/buscar?q=Colombia">Colombia</a>
         <a class={footerLink} href="/buscar?q=Argentina">Argentina</a>
         <a class={footerLink} href="/buscar?q=Bolivia">Bolivia</a>
       </div>
+
+      <div class="flex flex-col items-start gap-2">
+        <h4 class={columnTitle}>LatamWhere</h4>
+        <a class={footerLink} href="/sobre">Sobre LatamWhere</a>
+        <a class={footerLink} href="/privacidad">Política de privacidad</a>
+        <a class={footerLink} href="/cookies">Política de cookies</a>
+        <a class={footerLink} href="/aviso-legal">Aviso legal</a>
+        <a class={footerLink} href="/terminos">Términos y condiciones</a>
+      </div>
     </div>
 
     <div class="flex flex-wrap justify-between gap-3 pt-5 text-xs text-slate-500">
-      <span>© {year} LatamWhere. Hecho para la música en vivo de la región.</span>
+      <span>© {year} LatamWhere Conciertos. Hecho para la música en vivo de la región.</span>
       <span>Fechas y precios referenciales: confirma siempre en la ticketera oficial.</span>
     </div>
   </div>

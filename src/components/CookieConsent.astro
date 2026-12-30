@@ -1,0 +1,86 @@
+---
+// Aviso de consentimiento de cookies/tecnologías similares.
+// La decisión se guarda en localStorage (latamwhere_cookie_consent) y se emite
+// el evento "latamwhere:consent" para que los scripts opcionales (por ejemplo
+// AdSense) solo se carguen cuando el usuario acepta. Hoy no hay scripts de
+// terceros: el aviso deja el mecanismo listo para cuando se activen.
+---
+
+<div id="cookie-consent" class="cookie-banner" role="region" aria-label="Aviso de cookies" hidden>
+  <div class="cookie-banner__inner">
+    <div class="min-w-0">
+      <p class="cookie-banner__title">Cookies y privacidad</p>
+      <p class="cookie-banner__text">
+        Usamos almacenamiento técnico necesario para que el sitio funcione. Si en el futuro activamos
+        anuncios o analítica de terceros, solo se cargarán si aceptas. Más detalles en la
+        <a href="/cookies/">política de cookies</a>.
+      </p>
+    </div>
+    <div class="cookie-banner__actions">
+      <button type="button" class="btn btn-outline-light btn-sm" data-cookie-choice="rejected">
+        Rechazar
+      </button>
+      <button type="button" class="btn btn-primary btn-sm" data-cookie-choice="accepted">
+        Aceptar
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'latamwhere_cookie_consent';
+  type ConsentChoice = 'accepted' | 'rejected';
+
+  function readConsent(): ConsentChoice | null {
+    try {
+      const value = window.localStorage.getItem(STORAGE_KEY);
+      return value === 'accepted' || value === 'rejected' ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveConsent(choice: ConsentChoice) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, choice);
+    } catch {
+      // Almacenamiento no disponible (modo privado estricto): la elección dura solo esta página.
+    }
+  }
+
+  function initCookieConsent() {
+    const banner = document.getElementById('cookie-consent');
+    if (!banner) return;
+
+    if (!readConsent()) banner.hidden = false;
+
+    banner.querySelectorAll<HTMLButtonElement>('[data-cookie-choice]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const choice: ConsentChoice =
+          button.dataset.cookieChoice === 'accepted' ? 'accepted' : 'rejected';
+        saveConsent(choice);
+        banner.hidden = true;
+        window.dispatchEvent(new CustomEvent<ConsentChoice>('latamwhere:consent', { detail: choice }));
+      });
+    });
+
+    // Botón «Cambiar preferencias de cookies» de la página /cookies/.
+    document.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target.closest('[data-cookie-reset]') : null;
+      if (!target) return;
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Sin almacenamiento: no hay nada que borrar.
+      }
+      window.dispatchEvent(new CustomEvent('latamwhere:consent', { detail: null }));
+      banner.hidden = false;
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initCookieConsent);
+  } else {
+    initCookieConsent();
+  }
+</script>

@@ -1,6 +1,7 @@
 ---
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import CookieConsent from '../components/CookieConsent.astro';
 import {
   DEFAULT_OG_IMAGE,
   DEFAULT_OG_IMAGE_ALT,
@@ -44,6 +45,16 @@ const hasCustomImage = Boolean(image);
 const ogImage = absoluteUrl(origin, image || DEFAULT_OG_IMAGE);
 const ogImageAlt = imageAlt || DEFAULT_OG_IMAGE_ALT;
 const jsonLdBlocks = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
+
+// Verificación de buscadores (opcional): si se define la variable en Cloudflare
+// Pages se inyecta la meta; también puede verificarse el dominio por DNS TXT.
+const googleSiteVerification = (import.meta.env.PUBLIC_GOOGLE_SITE_VERIFICATION || '').trim();
+const bingSiteVerification = (import.meta.env.PUBLIC_BING_SITE_VERIFICATION || '').trim();
+
+// AdSense (opcional): sin PUBLIC_ADSENSE_CLIENT válido no se añade nada y ningún
+// script de terceros se carga. Con él, el loader solo se activa tras aceptar cookies.
+const adsenseClient = (import.meta.env.PUBLIC_ADSENSE_CLIENT || '').trim();
+const adsenseEnabled = /^ca-pub-\d+$/.test(adsenseClient);
 ---
 
 <!doctype html>
@@ -63,6 +74,9 @@ const jsonLdBlocks = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
         <meta name="robots" content="index, follow, max-image-preview:large" />
       )
     }
+    {googleSiteVerification && <meta name="google-site-verification" content={googleSiteVerification} />}
+    {bingSiteVerification && <meta name="msvalidate.01" content={bingSiteVerification} />}
+    {adsenseEnabled && <meta name="google-adsense-account" content={adsenseClient} />}
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png" />
@@ -116,5 +130,45 @@ const jsonLdBlocks = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
         true,
       );
     </script>
+    <CookieConsent />
+    {
+      adsenseEnabled && (
+        <script is:inline define:vars={{ adsenseClient }}>
+          (function () {
+            var KEY = 'latamwhere_cookie_consent';
+            function readConsent() {
+              try {
+                return window.localStorage.getItem(KEY);
+              } catch (e) {
+                return null;
+              }
+            }
+            function loadAds() {
+              if (window.__lwAdsLoaded) return;
+              window.__lwAdsLoaded = true;
+              var script = document.createElement('script');
+              script.async = true;
+              script.src =
+                'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' +
+                encodeURIComponent(adsenseClient);
+              script.crossOrigin = 'anonymous';
+              script.addEventListener('load', function () {
+                var units = document.querySelectorAll('ins.adsbygoogle');
+                for (var i = 0; i < units.length; i++) {
+                  try {
+                    (window.adsbygoogle = window.adsbygoogle || []).push({});
+                  } catch (e) {}
+                }
+              });
+              document.head.appendChild(script);
+            }
+            if (readConsent() === 'accepted') loadAds();
+            window.addEventListener('latamwhere:consent', function (event) {
+              if (event.detail === 'accepted') loadAds();
+            });
+          })();
+        </script>
+      )
+    }
   </body>
 </html>

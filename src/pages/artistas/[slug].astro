@@ -4,6 +4,7 @@ import Layout from '../../layouts/Layout.astro';
 import EventCard from '../../components/EventCard.astro';
 import EmptyState from '../../components/EmptyState.astro';
 import ArtistLinks from '../../components/ArtistLinks.astro';
+import AdSlot from '../../components/AdSlot.astro';
 import { loadBuildCatalog } from '../../lib/build';
 import { initialOf } from '../../lib/format';
 import type { ArtistRef, EventSummary } from '../../lib/types';
@@ -153,6 +154,8 @@ const artistJsonLd: JsonLdObject[] = [
           actionLabel="Ver otros eventos"
         />
       )}
+
+      <AdSlot class="mt-10" />
     </div>
   </section>
 </Layout>

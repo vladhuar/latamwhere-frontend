@@ -1,0 +1,49 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { breadcrumbLd, siteOrigin, type JsonLdObject } from '../lib/seo';
+
+// Envoltorio común de las páginas informativas/legales: hero con migas,
+// actualización visible y cuerpo con tipografía de lectura.
+interface Props {
+  title: string;
+  description: string;
+  eyebrow?: string;
+  updated?: string;
+  jsonLd?: JsonLdObject | JsonLdObject[];
+}
+
+const {
+  title,
+  description,
+  eyebrow = 'Información legal',
+  updated = '30 de diciembre de 2026',
+  jsonLd = [],
+} = Astro.props;
+
+const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
+const breadcrumb = breadcrumbLd(origin, [{ name: 'Inicio', path: '/' }, { name: title }]);
+const extraBlocks = Array.isArray(jsonLd) ? jsonLd : [jsonLd];
+---
+
+<Layout title={title} description={description} jsonLd={[breadcrumb, ...extraBlocks]}>
+  <section class="page-hero">
+    <div class="wrap-narrow">
+      <ol class="breadcrumbs">
+        <li><a href="/">Inicio</a></li>
+        <li>{title}</li>
+      </ol>
+      <span class="eyebrow eyebrow--light">{eyebrow}</span>
+      <h1>{title}</h1>
+      <p class="lead">{description}</p>
+      <p class="mt-4 mb-0 text-xs text-slate-400">Última actualización: {updated}</p>
+    </div>
+  </section>
+
+  <section class="py-12 sm:py-14">
+    <div class="wrap-narrow">
+      <article class="panel legal-prose">
+        <slot />
+      </article>
+    </div>
+  </section>
+</Layout>

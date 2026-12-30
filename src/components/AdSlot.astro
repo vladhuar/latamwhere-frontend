@@ -1,0 +1,34 @@
+---
+// Espacio publicitario (AdSense) listo para cuando exista cuenta aprobada.
+// Solo se renderiza si PUBLIC_ADSENSE_CLIENT (ca-pub-…) y PUBLIC_ADSENSE_SLOT
+// (o la prop slot) tienen formato válido; mientras no existan, no pinta nada.
+// El script de AdSense se carga únicamente tras aceptar las cookies (ver Layout).
+interface Props {
+  // ID numérico de la unidad de anuncio. Si se omite se usa PUBLIC_ADSENSE_SLOT.
+  slot?: string;
+  format?: string;
+  class?: string;
+}
+
+const client = (import.meta.env.PUBLIC_ADSENSE_CLIENT || '').trim();
+const unit = (Astro.props.slot || import.meta.env.PUBLIC_ADSENSE_SLOT || '').trim();
+const format = Astro.props.format || 'auto';
+const className = Astro.props.class || '';
+const enabled = /^ca-pub-\d+$/.test(client) && /^\d+$/.test(unit);
+---
+
+{
+  enabled && (
+    <aside class:list={['ad-slot', className]} aria-label="Publicidad">
+      <span class="ad-slot__label">Publicidad</span>
+      <ins
+        class="adsbygoogle"
+        style="display:block"
+        data-ad-client={client}
+        data-ad-slot={unit}
+        data-ad-format={format}
+        data-full-width-responsive="true"
+      />
+    </aside>
+  )
+}

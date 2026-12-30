@@ -4,6 +4,7 @@ import Layout from '../../layouts/Layout.astro';
 import EventCard from '../../components/EventCard.astro';
 import EmptyState from '../../components/EmptyState.astro';
 import Pagination from '../../components/Pagination.astro';
+import AdSlot from '../../components/AdSlot.astro';
 import { loadCityFirstPages, type CityFirstPage } from '../../lib/build';
 import { countryName, formatDate } from '../../lib/format';
 import type { EventSummary } from '../../lib/types';
@@ -135,6 +136,8 @@ const cityJsonLd: JsonLdObject[] = [
           />
         )}
       </div>
+
+      <AdSlot class="mt-10" />
     </div>
   </section>
 </Layout>

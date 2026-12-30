@@ -37,6 +37,15 @@ npm run preview    # sirve dist/ en http://localhost:4321
 
 `PUBLIC_API_BASE_URL` y `SITE_URL` se incrustan en el build: si cambian, hay que volver a compilar. No existe `API_BASE_URL` ni servidor Astro en ejecución. El cliente HTTP usa timeout de 15 s y mensajes de error genéricos sin URLs locales.
 
+Variables opcionales (todas se incrustan en el build; si se añaden o cambian en Cloudflare Pages hay que relanzar el build):
+
+| Variable | Ejemplo | Uso |
+|---|---|---|
+| `PUBLIC_GOOGLE_SITE_VERIFICATION` | `abc123…` | Meta `google-site-verification` de Search Console (alternativa al TXT DNS) |
+| `PUBLIC_BING_SITE_VERIFICATION` | `ABC123…` | Meta `msvalidate.01` de Bing Webmaster Tools |
+| `PUBLIC_ADSENSE_CLIENT` | `ca-pub-1234567890123456` | Activa AdSense (meta `google-adsense-account`, loader tras consentimiento y `ads.txt`). Vacío = sin anuncios ni scripts |
+| `PUBLIC_ADSENSE_SLOT` | `1234567890` | ID de la unidad de anuncio responsive por defecto para `<AdSlot />` |
+
 ## SEO y datos estructurados
 
 - **Metadatos** (`src/layouts/Layout.astro`): título, descripción, keywords, canonical y `og:url` con `SITE_URL`; `robots` = `index, follow, max-image-preview:large` en páginas públicas y `noindex, nofollow` en `/admin`, `/buscar`, `/reportar` y 404 (el 404 no declara canónica). Open Graph (`og:image` 1200×630 por defecto `/og-image.png`; en fichas de evento y artistas se usa la foto del artista si existe) y Twitter Card `summary_large_image`.
@@ -52,6 +61,23 @@ npm run preview    # sirve dist/ en http://localhost:4321
 - **Favicon e iconos**: monograma **LW** (cuadrado redondeado con degradado cian→aqua→mint y trazo `#121b2e`) en `favicon.svg`, `favicon.ico` (16/32/48), `favicon-16x16.png`, `favicon-32x32.png`, `favicon-48x48.png`, `apple-touch-icon.png` (180), `icon-192.png`, `icon-512.png`, `site.webmanifest` y `og-image.png`. El mismo monograma se usa en el logo del header y del footer.
 - **Regenerar recursos de marca**: `node scripts/generate-brand-assets.mjs` (utilidad local, no forma parte del build; requiere `sharp`, `playwright-core` del helper del backend y Chrome/Chromium local o `CHROME_PATH`).
 
+## Páginas legales, consentimiento y publicidad
+
+- **Páginas legales** (SSG con `src/components/LegalPage.astro`, enlazadas en el footer y en el sitemap):
+  - `/sobre/` — qué es LatamWhere, qué ofrece y cómo se curan los datos.
+  - `/privacidad/` — responsable, datos tratados (reportes, correos, datos técnicos, almacenamiento local), finalidades, conservación, encargados (Cloudflare, Northflank, Neon, GitHub) y derechos.
+  - `/cookies/` — almacenamiento local técnico, cookies de infraestructura de Cloudflare, ausencia actual de analítica/publicidad y botón **Cambiar preferencias de cookies**.
+  - `/aviso-legal/` — titularidad, exactitud de la información, propiedad intelectual, enlaces y legislación aplicable.
+  - `/terminos/` — condiciones de uso, reportes de la comunidad, publicidad, responsabilidad y cambios.
+  - Titular: **LatamWhere Conciertos** · Contacto: **soporte@animwhere.top** · Última actualización: 30 de diciembre de 2026. Si cambian titular, país o correo, edita las páginas y la fecha.
+- **Consentimiento de cookies** (`src/components/CookieConsent.astro`, presente en todas las páginas): aviso inferior con **Aceptar** y **Rechazar** con la misma prominencia; guarda la decisión en `localStorage` (`latamwhere_cookie_consent`) y emite el evento `latamwhere:consent`. El enlace «Cambiar preferencias de cookies» de `/cookies/` borra la decisión y vuelve a mostrar el aviso. Sin JavaScript no se carga ningún script opcional.
+- **AdSense preparado pero inactivo**: sin `PUBLIC_ADSENSE_CLIENT`/`PUBLIC_ADSENSE_SLOT` válidos, `<AdSlot />` no renderiza nada y el loader de AdSense no se incluye en el HTML; ningún script de terceros se carga hoy. Con ambas variables:
+  - El loader (`pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=…`) solo se inyecta si `latamwhere_cookie_consent === 'accepted'` (o al aceptar en la misma página).
+  - `src/components/AdSlot.astro` pinta un bloque etiquetado «Publicidad» con `<ins class="adsbygoogle">` responsive en: portada (tras el hero), `/eventos/` (tras los filtros), ficha de evento (tras sectores y precios), artistas, `/ciudades/` y fichas de ciudad (al final). Nunca en `/admin`, `/buscar`, `/reportar` ni 404.
+  - `/ads.txt` (`src/pages/ads.txt.ts`) publica `google.com, pub-…, DIRECT, f08c47fec0942fa0` cuando hay client ID; si no, queda vacío.
+  - Para activarlo cuando AdSense apruebe la cuenta: define `PUBLIC_ADSENSE_CLIENT` y `PUBLIC_ADSENSE_SLOT` en Cloudflare Pages, relanza el build, comprueba `/ads.txt` y, si recibes tráfico de la UE/Reino Unido/Suiza, activa un CMP certificado por Google («Privacidad y mensajes»); el banner propio se mantiene.
+- **Verificación de buscadores**: opcionalmente define `PUBLIC_GOOGLE_SITE_VERIFICATION` / `PUBLIC_BING_SITE_VERIFICATION` en Pages (metas en el `<head>`), o verifica el dominio por DNS TXT como se indica abajo.
+
 ### Indexación en Google (Search Console)
 
 1. Añade la propiedad de **dominio** `animwhere.top` en [Google Search Console](https://search.google.com/search-console) y verifícala con un registro TXT en Cloudflare DNS (la zona ya está en Cloudflare).
@@ -61,7 +87,7 @@ npm run preview    # sirve dist/ en http://localhost:4321
    - Las URL antiguas que devuelvan 404 salen del índice solas en las siguientes pasadas; no hace falta hacer nada más.
    - La herramienta **Cambio de dirección** solo aplica si el contenido migrara desde otro dominio con redirecciones 301; aquí no aplica porque el dominio es el mismo.
 4. Opcional: **Bing Webmaster Tools** (puede importar la propiedad desde Search Console) y **Cloudflare Web Analytics** (sin cookies).
-5. `ads.txt` y `PUBLIC_ADSENSE_CLIENT` se añadirán cuando exista una cuenta de AdSense aprobada; hoy el sitio no carga scripts de terceros ni anuncios.
+5. Cuando exista una cuenta de AdSense aprobada, añade `PUBLIC_ADSENSE_CLIENT` y `PUBLIC_ADSENSE_SLOT` en Cloudflare Pages y relanza el build (ver [Páginas legales, consentimiento y publicidad](#páginas-legales-consentimiento-y-publicidad)); hoy el sitio no carga scripts de terceros ni anuncios.
 
 ## Despliegue en Cloudflare Pages
 
@@ -88,7 +114,7 @@ npm run preview    # sirve dist/ en http://localhost:4321
 
 - Límites de Cloudflare Pages Free: peticiones estáticas gratis e ilimitadas, 500 builds/mes, 1 build concurrente, timeout de 20 min, 20.000 archivos y 25 MiB por archivo. El build actual genera ~316 páginas (219 eventos, 25 artistas, 65 ciudades y páginas base) y tarda ~1–2 minutos.
 - Trade-off aceptado: un evento nuevo aparece en `/eventos` o `/buscar` en cuanto la API lo devuelve, pero su ficha `/eventos/{slug}` puede dar 404 hasta el siguiente rebuild. Una ficha eliminada puede seguir servida como archivo estático hasta el siguiente rebuild.
-- Los anuncios (AdSense u otra red), las páginas legales y el banner de consentimiento se añadirán en una fase posterior; hoy no hay scripts de terceros ni CMP.
+- Las páginas legales y el banner de consentimiento ya están publicados; la infraestructura de AdSense (`AdSlot`, loader condicionado al consentimiento y `ads.txt`) está lista pero inactiva hasta configurar las variables `PUBLIC_ADSENSE_*`. Hoy no hay scripts de terceros.
 - Tras cada rebuild que añada o quite fichas, el `sitemap.xml` se regenera solo; para forzar a Google a releerlo puedes reenviarlo en Search Console.
 
 ## Rutas
@@ -104,8 +130,14 @@ npm run preview    # sirve dist/ en http://localhost:4321
 | `/artistas/{slug}` | SSG | Página por artista único del catálogo: próximos conciertos, género, biografía y redes oficiales |
 | `/reportar?report_type=&event_id=` | Cliente | Formulario ciudadano de reportes |
 | `/admin` | Cliente | Panel de administración (no indexado, sin enlace en la navegación pública). Token en `localStorage` (`latamwhere_admin_token`) y cabecera `X-Admin-Token` |
+| `/sobre/` | SSG | Información sobre LatamWhere y cómo se curan los datos |
+| `/privacidad/` | SSG | Política de privacidad |
+| `/cookies/` | SSG | Política de cookies y botón para cambiar preferencias |
+| `/aviso-legal/` | SSG | Aviso legal |
+| `/terminos/` | SSG | Términos y condiciones |
 | `/sitemap.xml` | Build | Sitemap estático con todas las páginas públicas indexables y `lastmod` |
 | `/robots.txt` | Estático | Reglas de rastreo y referencia al sitemap |
+| `/ads.txt` | Build | Línea de AdSense cuando `PUBLIC_ADSENSE_CLIENT` está configurado; vacío si no |
 
 ## Estructura
 
@@ -116,9 +148,11 @@ public/                 favicons/iconos, og-image.png, site.webmanifest, robots.
 scripts/                generate-brand-assets.mjs (utilidad local para regenerar iconos y OG)
 src/
   pages/                inicio, eventos, artistas, ciudades, buscar, reportar, admin, 404,
-                        sitemap.xml.ts
+                        sobre, privacidad, cookies, aviso-legal, terminos,
+                        sitemap.xml.ts, ads.txt.ts
   components/           Header (sidebar + topbar + nav móvil), Footer, EventCard, Shelf, SeatMap,
-                        ArtistLinks, StatusBadge, Pagination, EmptyState
+                        ArtistLinks, StatusBadge, Pagination, EmptyState, LegalPage,
+                        CookieConsent, AdSlot
   layouts/Layout.astro  layout base: metas, Open Graph/Twitter, canonical, JSON-LD, favicons
   lib/                  api (cliente HTTP), build (catálogo SSG), seo (schema.org y URLs),
                         format, render, types

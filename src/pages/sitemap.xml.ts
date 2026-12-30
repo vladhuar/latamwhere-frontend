@@ -64,6 +64,12 @@ export const GET: APIRoute = async ({ site }) => {
     { path: '/', lastmod: eventLastmod },
     { path: '/eventos/', lastmod: eventLastmod },
     { path: '/ciudades/', lastmod: eventLastmod },
+    // Páginas informativas y legales (contenido estable, sin lastmod de eventos).
+    { path: '/sobre/' },
+    { path: '/privacidad/' },
+    { path: '/cookies/' },
+    { path: '/aviso-legal/' },
+    { path: '/terminos/' },
   ];
 
   for (const event of events) {

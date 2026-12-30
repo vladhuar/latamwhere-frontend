@@ -4,6 +4,7 @@ import Layout from '../../layouts/Layout.astro';
 import StatusBadge from '../../components/StatusBadge.astro';
 import SeatMap from '../../components/SeatMap.astro';
 import ArtistLinks from '../../components/ArtistLinks.astro';
+import AdSlot from '../../components/AdSlot.astro';
 import { loadBuildCatalog } from '../../lib/build';
 import {
   countryName,
@@ -417,6 +418,8 @@ const reportLink =
                 servicio. Pueden cambiar sin previo aviso.
               </p>
             </article>
+
+            <AdSlot />
 
             <SeatMap event={event} />
 
