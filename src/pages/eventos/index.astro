@@ -31,7 +31,7 @@ const eventosJsonLd = breadcrumbLd(origin, [
     <form
       class="grid gap-4 rounded-3xl border border-white/10 bg-[#101b31]/95 p-5 shadow-2xl shadow-black/40 backdrop-blur-xl md:grid-cols-[1fr_1fr_auto] md:items-end"
       method="get"
-      action="/eventos"
+      action="/eventos/"
       role="search"
       aria-label="Filtrar conciertos"
       data-eventos-filter
@@ -56,7 +56,7 @@ const eventosJsonLd = breadcrumbLd(origin, [
 
       <div class="flex flex-wrap items-center gap-2 md:flex-nowrap">
         <button class="btn btn-primary flex-1 md:flex-none" type="submit">Aplicar filtros</button>
-        <a class="btn btn-outline flex-1 md:flex-none" href="/eventos" data-eventos-clear hidden>Limpiar</a>
+        <a class="btn btn-outline flex-1 md:flex-none" href="/eventos/" data-eventos-clear hidden>Limpiar</a>
       </div>
     </form>
   </div>
@@ -207,7 +207,7 @@ const eventosJsonLd = breadcrumbLd(origin, [
             page,
             limit: LIMIT,
             total,
-            basePath: '/eventos',
+            basePath: '/eventos/',
             query,
           })}`;
       } else {
@@ -216,7 +216,7 @@ const eventosJsonLd = breadcrumbLd(origin, [
             title: 'No encontramos conciertos con esos filtros',
             message:
               'Prueba con otro país o ciudad, limpia los filtros o vuelve más tarde: la cartelera se actualiza constantemente.',
-            actionHref: '/eventos',
+            actionHref: '/eventos/',
             actionLabel: 'Ver todos los eventos',
             icon: '◌',
           })}`;

@@ -1723,7 +1723,7 @@ const timezoneOptions = [
     editingBanner.hidden = !editing;
     if (editing) {
       editingInfo.textContent = `${editingSlug} (ID ${eventIdInput.value})`;
-      editingViewLink.href = `/eventos/${editingSlug}`;
+      editingViewLink.href = `/eventos/${editingSlug}/`;
       editingViewLink.hidden = false;
     }
   }
@@ -2113,7 +2113,7 @@ const timezoneOptions = [
         isEditing ? 'Evento actualizado' : 'Evento creado',
         successMessage,
       );
-      eventViewLink.href = `/eventos/${detail.slug}`;
+      eventViewLink.href = `/eventos/${detail.slug}/`;
       eventViewLink.hidden = false;
       focusAlert(eventAlert);
       void loadEvents(eventsOffset);
@@ -2240,7 +2240,7 @@ const timezoneOptions = [
     priceBtn.addEventListener('click', () => void editEventFromList(ev.id, 'prices', priceBtn));
 
     const view = el('a', 'btn btn-outline btn-sm', 'Ver ficha');
-    view.href = `/eventos/${encodeURIComponent(ev.slug)}`;
+    view.href = `/eventos/${encodeURIComponent(ev.slug)}/`;
     view.target = '_blank';
     view.rel = 'noopener noreferrer';
 
@@ -2681,7 +2681,7 @@ const timezoneOptions = [
     editBtn.addEventListener('click', () => void editArtistFromList(artist.id, editBtn));
 
     const view = el('a', 'btn btn-outline btn-sm', 'Ver ficha');
-    view.href = `/artistas/${encodeURIComponent(artist.slug)}`;
+    view.href = `/artistas/${encodeURIComponent(artist.slug)}/`;
     view.target = '_blank';
     view.rel = 'noopener noreferrer';
 
@@ -2812,7 +2812,7 @@ const timezoneOptions = [
     artistBioInput.value = detail.bio_es || '';
     setImagePreview(artistImageUrlInput.value, artistImagePreview, artistImagePreviewImg);
     fillArtistLinkInputs(detail.links);
-    artistViewLink.href = `/artistas/${encodeURIComponent(detail.slug)}`;
+    artistViewLink.href = `/artistas/${encodeURIComponent(detail.slug)}/`;
     setArtistEditorBadges(detail);
 
     if (detail.setlist) {

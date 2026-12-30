@@ -34,7 +34,7 @@ export function eventCardHTML(event: EventSummary): string {
   const country = countryName(event.venue.city.country_code);
   const image = event.artist.image_url;
   const initial = initialOf(event.artist.name);
-  const href = `/eventos/${event.slug}`;
+  const href = `/eventos/${event.slug}/`;
   const weekday = parts.weekday.slice(0, 3);
   const title = escapeHtml(event.title);
   const artistName = escapeHtml(event.artist.name);

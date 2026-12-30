@@ -132,8 +132,8 @@ const searchChip = 'chip chip--light';
           </p>
 
           <div class="flex flex-wrap gap-3">
-            <a class="btn btn-primary" href="/eventos">Explorar cartelera</a>
-            <a class="btn btn-outline-light" href="/ciudades">Ver ciudades</a>
+            <a class="btn btn-primary" href="/eventos/">Explorar cartelera</a>
+            <a class="btn btn-outline-light" href="/ciudades/">Ver ciudades</a>
           </div>
 
           {(countryChips.length > 0 || cityChips.length > 0) && (
@@ -142,7 +142,7 @@ const searchChip = 'chip chip--light';
                 <div class="flex flex-wrap items-center gap-2" aria-label="Buscar por país">
                   <span class="mr-1 text-[0.66rem] font-extrabold tracking-[0.16em] text-slate-400 uppercase">Países</span>
                   {countryChips.map((country) => (
-                    <a class={searchChip} href={`/buscar?q=${encodeURIComponent(country.name)}`}>
+                    <a class={searchChip} href={`/buscar/?q=${encodeURIComponent(country.name)}`}>
                       {country.name} <small>{country.events}</small>
                     </a>
                   ))}
@@ -152,7 +152,7 @@ const searchChip = 'chip chip--light';
                 <div class="flex flex-wrap items-center gap-2" aria-label="Ciudades populares">
                   <span class="mr-1 text-[0.66rem] font-extrabold tracking-[0.16em] text-slate-400 uppercase">Ciudades</span>
                   {cityChips.map((city) => (
-                    <a class={searchChip} href={`/buscar?q=${encodeURIComponent(city.name)}`}>
+                    <a class={searchChip} href={`/buscar/?q=${encodeURIComponent(city.name)}`}>
                       {city.name} <small>{city.upcoming_events}</small>
                     </a>
                   ))}
@@ -171,7 +171,7 @@ const searchChip = 'chip chip--light';
           {featured && featuredParts ? (
             <a
               class="group relative block overflow-hidden rounded-[1.8rem] border border-white/10 bg-brand-deep/65 p-3 text-white no-underline shadow-[0_34px_70px_-30px_rgba(0,0,0,0.95)] backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:border-brand-aqua/40 lg:rotate-[1.2deg] lg:hover:rotate-0"
-              href={`/eventos/${featured.slug}`}
+              href={`/eventos/${featured.slug}/`}
             >
               <div class="relative aspect-[5/4] overflow-hidden rounded-[1.25rem] bg-gradient-to-br from-brand-navy via-brand-ink to-brand-deep">
                 {featured.artist.image_url && (
@@ -265,7 +265,7 @@ const searchChip = 'chip chip--light';
       <EmptyState
         title="Todavía no hay conciertos publicados"
         message="Cuando sincronicemos nuevos conciertos de la región, aparecerán aquí."
-        actionHref="/reportar?report_type=new_event"
+        actionHref="/reportar/?report_type=new_event"
         actionLabel="Reportar un concierto"
       />
     </div>
@@ -278,7 +278,7 @@ const searchChip = 'chip chip--light';
           title="Próximos conciertos"
           eyebrow="Agenda"
           subtitle="Las fechas más cercanas en Bolivia y Latinoamérica."
-          href="/eventos"
+          href="/eventos/"
           linkLabel="Ver toda la cartelera"
         >
           {events.map((event) => (
@@ -301,7 +301,7 @@ const searchChip = 'chip chip--light';
                 Toca un país para ver su cartelera completa, o búscalo por nombre.
               </p>
             </div>
-            <a class={sectionLink} href="/eventos">Ver cartelera por filtros <span aria-hidden="true">→</span></a>
+            <a class={sectionLink} href="/eventos/">Ver cartelera por filtros <span aria-hidden="true">→</span></a>
           </div>
 
           <div class="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-4">
@@ -311,7 +311,7 @@ const searchChip = 'chip chip--light';
                   'group relative flex min-h-[132px] flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br p-4 no-underline transition duration-300 hover:-translate-y-1 hover:border-brand-aqua/45 hover:shadow-[0_24px_50px_-28px_rgba(32,218,217,0.35)] sm:min-h-[150px] sm:p-5',
                   countryTones[index % countryTones.length],
                 ]}
-                href={`/eventos?country=${country.code}`}
+                href={`/eventos/?country=${country.code}`}
               >
                 <span class="pointer-events-none absolute -right-8 -bottom-10 size-36 rounded-full bg-white/[0.06] blur-xl transition group-hover:bg-brand-aqua/15" aria-hidden="true"></span>
                 <span class="relative flex items-center justify-between gap-2">
@@ -342,14 +342,14 @@ const searchChip = 'chip chip--light';
               </h2>
               <p class="mt-1.5 mb-0 text-sm text-slate-400">Explora la cartelera cerca de ti.</p>
             </div>
-            <a class={sectionLink} href="/ciudades">Ver todas las ciudades <span aria-hidden="true">→</span></a>
+            <a class={sectionLink} href="/ciudades/">Ver todas las ciudades <span aria-hidden="true">→</span></a>
           </div>
 
           <div class="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-4">
             {popularCities.map((city) => (
               <a
                 class="group relative flex min-h-[148px] flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-4 no-underline transition duration-300 hover:-translate-y-1 hover:border-brand-aqua/45 hover:bg-white/[0.065] sm:p-5"
-                href={`/ciudades/${city.slug}`}
+                href={`/ciudades/${city.slug}/`}
               >
                 <span
                   class="pointer-events-none absolute -right-1 -bottom-6 text-[6.5rem] leading-none font-black text-white/[0.05] transition duration-300 select-none group-hover:text-brand-aqua/15"
@@ -379,12 +379,12 @@ const searchChip = 'chip chip--light';
           title="Artistas en cartelera"
           eyebrow="En vivo"
           subtitle="Voces y bandas que pronto llenarán un escenario."
-          href="/eventos"
+          href="/eventos/"
           linkLabel="Ver cartelera"
         >
           {artists.map((artist) => (
             <div class="shelf-item">
-              <a class="group flex flex-col items-center text-center no-underline" href={`/artistas/${artist.slug}`}>
+              <a class="group flex flex-col items-center text-center no-underline" href={`/artistas/${artist.slug}/`}>
                 <span class="relative block aspect-square w-full overflow-hidden rounded-full bg-gradient-to-br from-brand-navy via-brand-ink to-brand-deep shadow-[0_22px_45px_-28px_rgba(0,0,0,0.95)] ring-1 ring-white/10 transition duration-300 group-hover:-translate-y-1 group-hover:ring-brand-aqua/50">
                   {artist.image_url && (
                     <img
@@ -428,8 +428,8 @@ const searchChip = 'chip chip--light';
           </p>
         </div>
         <div class="flex flex-wrap gap-3">
-          <a class="btn btn-lime" href="/reportar?report_type=new_event">Reportar concierto</a>
-          <a class="btn btn-outline-light" href="/reportar">Corregir un evento</a>
+          <a class="btn btn-lime" href="/reportar/?report_type=new_event">Reportar concierto</a>
+          <a class="btn btn-outline-light" href="/reportar/">Corregir un evento</a>
         </div>
       </div>
     </div>

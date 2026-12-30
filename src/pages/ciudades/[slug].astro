@@ -85,7 +85,7 @@ const cityJsonLd: JsonLdObject[] = [
     <div class="wrap">
       <ol class="breadcrumbs">
         <li><a href="/">Inicio</a></li>
-        <li><a href="/ciudades">Ciudades</a></li>
+        <li><a href="/ciudades/">Ciudades</a></li>
         <li>{city.name}</li>
       </ol>
       <span class="eyebrow eyebrow--light">{country}</span>
@@ -96,8 +96,8 @@ const cityJsonLd: JsonLdObject[] = [
           : `Todavía no hay conciertos próximos en ${city.name}.`}
       </p>
       <div class="mt-6 flex flex-wrap gap-2.5">
-        <a class="btn btn-outline-light btn-sm" href="/ciudades">← Otras ciudades</a>
-        <a class="btn btn-primary btn-sm" href={`/eventos?city=${city.slug}`}>Ver en la cartelera</a>
+        <a class="btn btn-outline-light btn-sm" href="/ciudades/">← Otras ciudades</a>
+        <a class="btn btn-primary btn-sm" href={`/eventos/?city=${city.slug}`}>Ver en la cartelera</a>
       </div>
     </div>
   </section>
@@ -123,14 +123,14 @@ const cityJsonLd: JsonLdObject[] = [
               page={1}
               limit={LIMIT}
               total={total}
-              basePath={`/ciudades/${city.slug}`}
+              basePath={`/ciudades/${city.slug}/`}
             />
           </>
         ) : (
           <EmptyState
             title={`No hay conciertos próximos en ${city.name}`}
             message="Vuelve pronto o explora otras ciudades con eventos en cartelera."
-            actionHref="/ciudades"
+            actionHref="/ciudades/"
             actionLabel="Explorar otras ciudades"
             icon="◌"
           />
@@ -174,14 +174,14 @@ const cityJsonLd: JsonLdObject[] = [
           page: targetPage,
           limit,
           total: response.meta.total,
-          basePath: `/ciudades/${slug}`,
+          basePath: `/ciudades/${slug}/`,
         })}`;
       } else {
         const cityName = document.querySelector('h1')?.textContent?.replace(/^Conciertos en\s+/i, '') || '';
         container.innerHTML = emptyStateHTML({
           title: `No hay conciertos próximos en ${cityName}`,
           message: 'Vuelve pronto o explora otras ciudades con eventos en cartelera.',
-          actionHref: '/ciudades',
+          actionHref: '/ciudades/',
           actionLabel: 'Explorar otras ciudades',
           icon: '◌',
         });

@@ -70,7 +70,7 @@ import Layout from '../layouts/Layout.astro';
   }
 
   function searchHref(term: string): string {
-    return `/buscar?q=${encodeURIComponent(term)}`;
+    return `/buscar/?q=${encodeURIComponent(term)}`;
   }
 
   async function initBuscar() {
@@ -214,7 +214,7 @@ import Layout from '../layouts/Layout.astro';
         title: `Sin resultados para "${query}"`,
         message:
           'No encontramos conciertos que coincidan con tu búsqueda. Revisa la ortografía o prueba con un país, una ciudad o un artista.',
-        actionHref: '/eventos',
+        actionHref: '/eventos/',
         actionLabel: 'Ver todos los eventos',
         icon: '◌',
         extraHtml,
@@ -235,7 +235,7 @@ import Layout from '../layouts/Layout.astro';
             ${hitLimit ? 'Mostrando hasta 20 resultados: afina con una ciudad o un artista.' : ''}
           </p>
         </div>
-        <a class="link-arrow" href="/eventos">Ver toda la cartelera →</a>
+        <a class="link-arrow" href="/eventos/">Ver toda la cartelera →</a>
       </div>
 
       <div class="card-grid">${results.map(eventCardHTML).join('')}</div>

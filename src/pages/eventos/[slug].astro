@@ -186,8 +186,8 @@ const reportLink =
         <div class="wrap relative pt-6 pb-10 sm:pb-12">
           <ol class="breadcrumbs">
             <li><a href="/">Inicio</a></li>
-            <li><a href="/eventos">Eventos</a></li>
-            <li><a href={`/ciudades/${event.venue.city.slug}`}>{event.venue.city.name}</a></li>
+            <li><a href="/eventos/">Eventos</a></li>
+            <li><a href={`/ciudades/${event.venue.city.slug}/`}>{event.venue.city.name}</a></li>
           </ol>
 
           <div class="grid items-end gap-7 md:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[256px_minmax(0,1fr)] lg:gap-10">
@@ -221,7 +221,7 @@ const reportLink =
 
               <a
                 class="mb-1 inline-flex items-center gap-1.5 text-[0.78rem] font-extrabold tracking-[0.16em] text-brand-mint uppercase no-underline hover:underline"
-                href={`/artistas/${event.artist.slug}`}
+                href={`/artistas/${event.artist.slug}/`}
               >
                 {event.artist.name}
               </a>
@@ -281,7 +281,7 @@ const reportLink =
                 )}
                 <a class="btn btn-outline" href="#mapa-sectores">Ver mapa de sectores</a>
                 <a class="btn btn-outline" href="#ubicacion-recinto">Ubicación del recinto</a>
-                <a class="btn btn-outline-light btn-sm" href={`/ciudades/${event.venue.city.slug}`}>
+                <a class="btn btn-outline-light btn-sm" href={`/ciudades/${event.venue.city.slug}/`}>
                   Más en {city}
                 </a>
               </div>
@@ -346,7 +346,7 @@ const reportLink =
                   <dt class={factLabel}>Ciudad</dt>
                   <dd class={factValue}>
                     {event.venue.city.name}, {country}{' '}
-                    <a class="ml-1 text-xs font-bold text-brand-mint hover:underline" href={`/ciudades/${event.venue.city.slug}`}>ver ciudad</a>
+                    <a class="ml-1 text-xs font-bold text-brand-mint hover:underline" href={`/ciudades/${event.venue.city.slug}/`}>ver ciudad</a>
                   </dd>
                 </div>
                 {event.venue.capacity && (
@@ -486,7 +486,7 @@ const reportLink =
                 <a class="btn btn-outline btn-sm" href="#mapa-sectores">
                   Ver mapa de sectores
                 </a>
-                <a class="btn btn-outline btn-sm" href={`/ciudades/${event.venue.city.slug}`}>
+                <a class="btn btn-outline btn-sm" href={`/ciudades/${event.venue.city.slug}/`}>
                   Más eventos en {city}
                 </a>
               </div>
@@ -559,7 +559,7 @@ const reportLink =
                     <ArtistLinks links={event.artist.links} class="mt-1.5" />
                   </div>
                 )}
-                <a class="btn btn-outline btn-sm" href={`/artistas/${event.artist.slug}`}>
+                <a class="btn btn-outline btn-sm" href={`/artistas/${event.artist.slug}/`}>
                   Ver conciertos de {event.artist.name}
                 </a>
               </div>
@@ -628,15 +628,15 @@ const reportLink =
                 <span class="mb-0.5 text-[0.68rem] font-extrabold tracking-[0.12em] text-slate-400 uppercase">
                   ¿Falta algún dato?
                 </span>
-                <a class={reportLink} href={`/reportar?event_id=${event.id}&report_type=price_update`}>Actualizar precios</a>
-                <a class={reportLink} href={`/reportar?event_id=${event.id}&report_type=sold_out`}>Marcar agotado</a>
-                <a class={reportLink} href={`/reportar?event_id=${event.id}&report_type=correction`}>Corregir información</a>
+                <a class={reportLink} href={`/reportar/?event_id=${event.id}&report_type=price_update`}>Actualizar precios</a>
+                <a class={reportLink} href={`/reportar/?event_id=${event.id}&report_type=sold_out`}>Marcar agotado</a>
+                <a class={reportLink} href={`/reportar/?event_id=${event.id}&report_type=correction`}>Corregir información</a>
               </div>
             </div>
 
             <a
               class="inline-block px-1.5 py-1 text-sm font-bold text-brand-mint no-underline transition hover:text-white"
-              href="/eventos"
+              href="/eventos/"
             >
               ← Volver a la cartelera
             </a>

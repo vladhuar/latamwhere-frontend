@@ -101,7 +101,7 @@ const artistJsonLd: JsonLdObject[] = [
       <div class="min-w-0 flex-1">
         <ol class="breadcrumbs">
           <li><a href="/">Inicio</a></li>
-          <li><a href="/eventos">Eventos</a></li>
+          <li><a href="/eventos/">Eventos</a></li>
           <li>{artist.name}</li>
         </ol>
         <span class="eyebrow eyebrow--light">Artista</span>
@@ -137,7 +137,7 @@ const artistJsonLd: JsonLdObject[] = [
             Fechas confirmadas en la región, ordenadas de la más cercana a la más lejana.
           </p>
         </div>
-        <a class="link-arrow" href="/eventos">Ver toda la cartelera →</a>
+        <a class="link-arrow" href="/eventos/">Ver toda la cartelera →</a>
       </div>
 
       {events.length > 0 ? (
@@ -150,7 +150,7 @@ const artistJsonLd: JsonLdObject[] = [
         <EmptyState
           title="Sin fechas por ahora"
           message="Este artista no tiene conciertos próximos publicados."
-          actionHref="/eventos"
+          actionHref="/eventos/"
           actionLabel="Ver otros eventos"
         />
       )}
