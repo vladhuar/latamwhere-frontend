@@ -76,14 +76,17 @@ const visible = links
 
 {visible.length > 0 && (
   <ul
-    class:list={['m-0 flex list-none flex-wrap items-center gap-2 p-0', className]}
+    class:list={[
+      'm-0 grid list-none grid-cols-2 gap-2 p-0 sm:flex sm:flex-wrap sm:items-center',
+      className,
+    ]}
     aria-label="Redes oficiales del artista"
     data-artist-links
   >
     {visible.map((link) => (
-      <li>
+      <li class="min-w-0">
         <a
-          class="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-3 py-1.5 text-xs font-bold text-slate-200 no-underline transition hover:border-brand-aqua/60 hover:bg-brand-cyan/10 hover:text-white"
+          class="inline-flex min-h-11 w-full items-center gap-2 rounded-2xl border border-white/12 bg-white/[0.06] px-3 py-2 text-xs font-bold text-slate-200 no-underline transition hover:border-brand-aqua/60 hover:bg-brand-cyan/10 hover:text-white sm:min-h-0 sm:w-auto sm:rounded-full sm:px-3 sm:py-1.5"
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
@@ -91,7 +94,7 @@ const visible = links
           title={link.meta.label}
         >
           <Fragment set:html={link.meta.svg} />
-          <span>{link.meta.label}</span>
+          <span class="truncate">{link.meta.label}</span>
         </a>
       </li>
     ))}

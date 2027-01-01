@@ -1,0 +1,296 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { getCollection, render } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import EventCard from '../../components/EventCard.astro';
+import EmptyState from '../../components/EmptyState.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import { loadBuildCatalog } from '../../lib/build';
+import { countryName } from '../../lib/format';
+import {
+  getVenuesFromEvents,
+  sortVenuesByDate,
+  venueDirectionsURL,
+  venueLocationQuery,
+  venueMapsURL,
+} from '../../lib/venues';
+import type { EventDetail, VenueRef } from '../../lib/types';
+import {
+  absoluteUrl,
+  breadcrumbLd,
+  pageUrl,
+  siteOrigin,
+  type JsonLdObject,
+} from '../../lib/seo';
+
+export const getStaticPaths: GetStaticPaths = async () => {
+  const { events } = await loadBuildCatalog();
+  const venues = getVenuesFromEvents(events);
+  return venues.map(({ venue, events: venueEvents }) => ({
+    params: { slug: venue.slug },
+    props: { venue, events: venueEvents },
+  }));
+};
+
+interface Props {
+  venue: VenueRef;
+  events: EventDetail[];
+}
+
+const { venue, events } = Astro.props as Props;
+const city = venue.city;
+const country = countryName(city.country_code);
+const upcoming = sortVenuesByDate(events);
+
+const venueGuides = await getCollection('recintos');
+const entry = venueGuides.find((item) => item.id === venue.slug);
+const GuideContent = entry ? (await render(entry)).Content : null;
+
+const { events: allEvents } = await loadBuildCatalog();
+const siblings = getVenuesFromEvents(
+  allEvents.filter((event) => event.venue.city.slug === city.slug && event.venue.slug !== venue.slug),
+).slice(0, 5);
+
+const mapURL = venueMapsURL(venue);
+const directionsURL = venueDirectionsURL(venue);
+const locationQuery = venueLocationQuery(venue);
+const image = venue.image_url || null;
+
+const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
+const venuePath = `/recintos/${venue.slug}`;
+const venueUrl = pageUrl(origin, venuePath);
+const description = `${venue.name} en ${city.name}, ${country}: dirección${
+  venue.address ? ` (${venue.address})` : ''
+}, cómo llegar, próximos conciertos y guía práctica.`;
+
+const venueLd: JsonLdObject = {
+  '@context': 'https://schema.org',
+  '@type': 'MusicVenue',
+  name: venue.name,
+  url: venueUrl,
+  description,
+  image: image ? absoluteUrl(origin, image) : undefined,
+  address: {
+    '@type': 'PostalAddress',
+    streetAddress: venue.address || undefined,
+    addressLocality: city.name,
+    addressCountry: city.country_code,
+  },
+  maximumAttendeeCapacity: venue.capacity || undefined,
+  containedInPlace: {
+    '@type': 'City',
+    name: city.name,
+    address: { '@type': 'PostalAddress', addressLocality: city.name, addressCountry: city.country_code },
+  },
+};
+
+const venueJsonLd: JsonLdObject[] = [
+  venueLd,
+  breadcrumbLd(origin, [
+    { name: 'Inicio', path: '/' },
+    { name: 'Recintos', path: '/recintos' },
+    { name: city.name, path: `/ciudades/${city.slug}` },
+    { name: venue.name, path: venuePath },
+  ]),
+];
+---
+
+<Layout
+  title={`${venue.name}, ${city.name} — cómo llegar y próximos conciertos`}
+  description={description}
+  image={image}
+  imageAlt={image ? `Imagen de ${venue.name}` : undefined}
+  jsonLd={venueJsonLd}
+>
+  <section class="page-hero">
+    {image && (
+      <img
+        class="pointer-events-none absolute inset-0 size-full scale-110 object-cover opacity-20 blur-3xl"
+        src={image}
+        alt=""
+        aria-hidden="true"
+        data-fallback="hide"
+      />
+    )}
+    <div class="wrap relative">
+      <ol class="breadcrumbs">
+        <li><a href="/">Inicio</a></li>
+        <li><a href="/recintos/">Recintos</a></li>
+        <li><a href={`/ciudades/${city.slug}/`}>{city.name}</a></li>
+        <li>{venue.name}</li>
+      </ol>
+      <span class="eyebrow eyebrow--light">{country}</span>
+      <h1>{venue.name}</h1>
+      <p class="lead">
+        {upcoming.length > 0
+          ? `${upcoming.length} ${upcoming.length === 1 ? 'concierto programado' : 'conciertos programados'} en ${venue.name}, ${city.name}. `
+          : ''}
+        {venue.address
+          ? `Dirección: ${venue.address}.`
+          : `Recinto en ${city.name}; confirma la dirección exacta en el mapa antes de salir.`}
+      </p>
+      <div class="mt-6 flex flex-wrap gap-2.5">
+        <a class="btn btn-primary btn-sm" href={directionsURL} target="_blank" rel="noopener noreferrer">
+          Cómo llegar ↗
+        </a>
+        <a class="btn btn-outline-light btn-sm" href={mapURL} target="_blank" rel="noopener noreferrer">
+          Ver en Google Maps ↗
+        </a>
+        <a class="btn btn-outline-light btn-sm" href={`/ciudades/${city.slug}/`}>
+          Más eventos en {city.name}
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="py-12 sm:py-14">
+    <div class="wrap">
+      <div class="grid gap-7 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div class="grid min-w-0 gap-6">
+          <article class="panel">
+            <span class="eyebrow">Planifica tu llegada</span>
+            <h2>Cómo llegar a {venue.name}</h2>
+            {GuideContent ? (
+              <div class="legal-prose mt-4 max-w-none">
+                <GuideContent />
+              </div>
+            ) : (
+              <div class="legal-prose mt-4 max-w-none">
+                <p>
+                  {venue.address
+                    ? `${venue.name} está ubicado en ${venue.address}, ${city.name}, ${country}.`
+                    : `${venue.name} se encuentra en ${city.name}, ${country}; la dirección exacta no está publicada en la ficha, así que abre la ubicación en Google Maps antes de salir.`}
+                </p>
+                <p>
+                  Usa el botón «Cómo llegar» para abrir la ruta desde tu ubicación actual. Para
+                  conciertos en estadios o arenas, llega con al menos dos horas de anticipación,
+                  revisa en tu boleto la puerta o sector que te corresponde y prioriza el transporte
+                  público o un taxi de aplicación para evitar el estacionamiento.
+                </p>
+                <ul>
+                  <li>Confirma el horario de apertura de puertas y el inicio del show.</li>
+                  <li>Acuerda un punto de encuentro fuera del recinto por si falla la señal móvil.</li>
+                  <li>Lleva solo lo necesario y consulta las reglas de bolsos y objetos prohibidos.</li>
+                </ul>
+              </div>
+            )}
+            <p class="mt-4 mb-0 border-t border-dashed border-white/10 pt-3.5 text-xs leading-relaxed text-slate-400">
+              {GuideContent
+                ? 'Guía redactada por LatamWhere con información pública del recinto y experiencia de cobertura de conciertos. Confirma accesos y horarios en los canales oficiales.'
+                : 'Indicaciones generales de LatamWhere. Confirma dirección, accesos y horarios en los canales oficiales del recinto.'}
+            </p>
+          </article>
+
+          <article class="panel">
+            <span class="eyebrow">Agenda del recinto</span>
+            <h2>Próximos conciertos en {venue.name}</h2>
+            {upcoming.length > 0 ? (
+              <div class="card-grid mt-5">
+                {upcoming.map((event) => (
+                  <EventCard event={event} />
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                title="Sin conciertos por ahora"
+                message="Este recinto no tiene eventos próximos en cartelera."
+                actionHref="/eventos/"
+                actionLabel="Ver toda la cartelera"
+              />
+            )}
+          </article>
+        </div>
+
+        <aside class="grid gap-5 lg:sticky lg:top-24">
+          <div class="rounded-3xl border border-brand-cyan/25 bg-gradient-to-b from-[#14457f]/60 to-brand-ink p-6 shadow-2xl shadow-black/40">
+            <span class="mb-3 block text-[0.68rem] font-extrabold tracking-[0.14em] text-brand-mint uppercase">
+              Datos del recinto
+            </span>
+            <dl class="m-0 grid gap-3.5 text-sm">
+              <div>
+                <dt class="text-[0.66rem] font-bold tracking-[0.12em] text-slate-400 uppercase">Recinto</dt>
+                <dd class="m-0 mt-0.5 font-bold text-white">{venue.name}</dd>
+              </div>
+              <div>
+                <dt class="text-[0.66rem] font-bold tracking-[0.12em] text-slate-400 uppercase">Ciudad</dt>
+                <dd class="m-0 mt-0.5 font-semibold text-slate-200">
+                  <a class="text-brand-mint no-underline hover:underline" href={`/ciudades/${city.slug}/`}>
+                    {city.name}
+                  </a>
+                  , {country}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-[0.66rem] font-bold tracking-[0.12em] text-slate-400 uppercase">Dirección</dt>
+                <dd class="m-0 mt-0.5 font-semibold text-slate-200">
+                  {venue.address || 'Por confirmar en el mapa'}
+                </dd>
+              </div>
+              {venue.capacity ? (
+                <div>
+                  <dt class="text-[0.66rem] font-bold tracking-[0.12em] text-slate-400 uppercase">Capacidad</dt>
+                  <dd class="m-0 mt-0.5 font-semibold text-slate-200">
+                    {venue.capacity.toLocaleString('es')} personas
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+            <div class="my-4 h-px bg-white/10"></div>
+            <a class="btn btn-primary btn-block btn-sm" href={directionsURL} target="_blank" rel="noopener noreferrer">
+              Abrir ruta en Google Maps ↗
+            </a>
+            <p class="mt-2.5 mb-0 text-[0.7rem] leading-relaxed text-slate-400">
+              {locationQuery}
+            </p>
+          </div>
+
+          {siblings.length > 0 && (
+            <nav class="rounded-3xl border border-white/10 bg-white/[0.035] p-5" aria-label={`Otros recintos en ${city.name}`}>
+              <span class="mb-3 block text-[0.66rem] font-extrabold tracking-[0.16em] text-slate-400 uppercase">
+                Otros recintos en {city.name}
+              </span>
+              <ul class="m-0 grid list-none gap-2.5 p-0 text-sm">
+                {siblings.map(({ venue: sibling, events: siblingEvents }) => (
+                  <li class="flex items-start justify-between gap-3">
+                    <a
+                      class="leading-snug font-semibold text-slate-200 no-underline transition hover:text-brand-mint"
+                      href={`/recintos/${sibling.slug}/`}
+                    >
+                      {sibling.name}
+                    </a>
+                    <span class="shrink-0 text-xs font-bold text-slate-400">{siblingEvents.length}</span>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+
+          <div class="rounded-3xl border border-white/10 bg-white/[0.035] p-5">
+            <span class="mb-3 block text-[0.66rem] font-extrabold tracking-[0.16em] text-slate-400 uppercase">
+              Guías útiles
+            </span>
+            <ul class="m-0 grid list-none gap-2.5 p-0 text-sm">
+              <li>
+                <a class="font-semibold text-slate-200 no-underline transition hover:text-brand-mint" href="/guias/como-llegar-estadio-arena-checklist/">
+                  Cómo llegar a un estadio o arena →
+                </a>
+              </li>
+              <li>
+                <a class="font-semibold text-slate-200 no-underline transition hover:text-brand-mint" href="/guias/como-comprar-boletos-conciertos-latinoamerica/">
+                  Cómo comprar boletos sin errores →
+                </a>
+              </li>
+              <li>
+                <a class="font-semibold text-slate-200 no-underline transition hover:text-brand-mint" href="/guias/precios-referenciales-cargos-servicio-sectores/">
+                  Precios, cargos y sectores →
+                </a>
+              </li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+
+      <AdSlot class="mt-10" />
+    </div>
+  </section>
+</Layout>

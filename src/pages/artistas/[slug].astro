@@ -1,5 +1,6 @@
 ---
 import type { GetStaticPaths } from 'astro';
+import { getCollection, render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import EventCard from '../../components/EventCard.astro';
 import EmptyState from '../../components/EmptyState.astro';
@@ -36,11 +37,18 @@ const image = artist.image_url || null;
 const initial = initialOf(artist.name);
 const upcomingCount = events.length;
 
+// Biografía curada (Markdown) con respaldo en la bio del catálogo.
+const artistBios = await getCollection('artistas');
+const bioEntry = artistBios.find((entry) => entry.id === artist.slug);
+const ArtistBio = bioEntry ? (await render(bioEntry)).Content : null;
+const bioExcerpt =
+  bioEntry?.data.excerpt ||
+  artist.bio_es ||
+  `${upcomingCount} ${upcomingCount === 1 ? 'concierto próximo' : 'conciertos próximos'} en Latinoamérica.`;
+
 const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
 const artistPath = `/artistas/${artist.slug}`;
-const artistDescription =
-  artist.bio_es ||
-  `Próximos conciertos de ${artist.name} en Latinoamérica: fechas, ciudades y recintos.`;
+const artistDescription = `${bioExcerpt} Próximas fechas, ciudades y recintos en Latinoamérica.`;
 const sameAs = (artist.links ?? []).map((link) => link.url).filter(Boolean);
 
 const musicGroupLd: JsonLdObject = {
@@ -66,7 +74,7 @@ const artistJsonLd: JsonLdObject[] = [
 
 <Layout
   title={`${artist.name} — Próximos conciertos`}
-  description={`Próximos conciertos de ${artist.name} en Latinoamérica: fechas, ciudades y recintos.`}
+  description={artistDescription}
   image={image}
   imageAlt={image ? `Imagen de ${artist.name}` : undefined}
   jsonLd={artistJsonLd}
@@ -116,14 +124,56 @@ const artistJsonLd: JsonLdObject[] = [
             {upcomingCount} {upcomingCount === 1 ? 'concierto próximo' : 'conciertos próximos'}
           </span>
         </div>
-        <p class="lead">
-          {artist.bio_es ||
-            `${upcomingCount} ${upcomingCount === 1 ? 'concierto próximo' : 'conciertos próximos'} en Latinoamérica.`}
-        </p>
+        <p class="lead">{bioExcerpt}</p>
         {artist.links && artist.links.length > 0 && (
           <ArtistLinks links={artist.links} class="mt-5" />
         )}
       </div>
+    </div>
+  </section>
+
+  <section class="pt-10 sm:pt-12">
+    <div class="wrap">
+      <article class="panel grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,280px)] lg:items-start">
+        <div class="min-w-0">
+          <span class="eyebrow">Biografía</span>
+          <h2>Sobre {artist.name}</h2>
+          {ArtistBio ? (
+            <div class="legal-prose mt-4 max-w-none">
+              <ArtistBio />
+            </div>
+          ) : (
+            <p class="mt-4 mb-0 text-sm leading-relaxed text-slate-300/85 sm:text-[0.95rem]">
+              {bioExcerpt}
+            </p>
+          )}
+        </div>
+        <div class="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+          <span class="mb-2.5 block text-[0.66rem] font-extrabold tracking-[0.14em] text-slate-400 uppercase">
+            En resumen
+          </span>
+          <dl class="m-0 grid gap-3 text-sm">
+            <div>
+              <dt class="text-xs text-slate-400">Género</dt>
+              <dd class="m-0 mt-0.5 font-bold text-white">{artist.genre || 'Música en vivo'}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-slate-400">Fechas en cartelera</dt>
+              <dd class="m-0 mt-0.5 font-bold text-white">
+                {upcomingCount} {upcomingCount === 1 ? 'concierto' : 'conciertos'}
+              </dd>
+            </div>
+            {artist.links && artist.links.length > 0 && (
+              <div>
+                <dt class="text-xs text-slate-400">Redes oficiales</dt>
+                <dd class="m-0 mt-1.5">
+                  <ArtistLinks links={artist.links} />
+                </dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      </article>
     </div>
   </section>
 

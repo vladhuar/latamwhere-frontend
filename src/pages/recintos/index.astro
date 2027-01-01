@@ -1,0 +1,157 @@
+---
+import { getCollection } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import { loadBuildCatalog } from '../../lib/build';
+import { countryName } from '../../lib/format';
+import { getVenuesFromEvents } from '../../lib/venues';
+import { breadcrumbLd, pageUrl, siteOrigin, type JsonLdObject } from '../../lib/seo';
+
+const { events } = await loadBuildCatalog();
+const venues = getVenuesFromEvents(events);
+const guidedSlugs = new Set((await getCollection('recintos')).map((entry) => entry.id));
+
+const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
+const pageDescription =
+  'Recintos para conciertos en Latinoamérica: dirección, cómo llegar, próximos eventos y guías prácticas por estadio, arena y teatro.';
+
+interface CountryGroup {
+  code: string;
+  name: string;
+  events: number;
+  venues: typeof venues;
+}
+
+const countryMap = new Map<string, CountryGroup>();
+for (const item of venues) {
+  const code = item.venue.city.country_code;
+  let group = countryMap.get(code);
+  if (!group) {
+    group = { code, name: countryName(code), events: 0, venues: [] };
+    countryMap.set(code, group);
+  }
+  group.venues.push(item);
+  group.events += item.events.length;
+}
+const countryGroups = [...countryMap.values()].sort((a, b) => {
+  if (b.events !== a.events) return b.events - a.events;
+  return a.name.localeCompare(b.name, 'es');
+});
+
+const recintosJsonLd: JsonLdObject[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Recintos para conciertos en Latinoamérica',
+    url: pageUrl(origin, '/recintos'),
+    description: pageDescription,
+    inLanguage: 'es',
+    isPartOf: { '@id': `${origin}/#website` },
+    mainEntity:
+      venues.length > 0
+        ? {
+            '@type': 'ItemList',
+            numberOfItems: venues.length,
+            itemListElement: venues.map((item, index) => ({
+              '@type': 'ListItem',
+              position: index + 1,
+              url: pageUrl(origin, `/recintos/${item.venue.slug}`),
+              name: `${item.venue.name}, ${item.venue.city.name}`,
+            })),
+          }
+        : undefined,
+  },
+  breadcrumbLd(origin, [
+    { name: 'Inicio', path: '/' },
+    { name: 'Recintos', path: '/recintos' },
+  ]),
+];
+---
+
+<Layout title="Recintos para conciertos en Latinoamérica" description={pageDescription} jsonLd={recintosJsonLd}>
+  <section class="page-hero">
+    <div class="wrap">
+      <ol class="breadcrumbs">
+        <li><a href="/">Inicio</a></li>
+        <li>Recintos</li>
+      </ol>
+      <span class="eyebrow eyebrow--light">Estadios, arenas y teatros</span>
+      <h1>Recintos para conciertos en Latinoamérica</h1>
+      <p class="lead">
+        {venues.length} recintos con conciertos en cartelera, agrupados por país. Entra a cada ficha
+        para ver su dirección, los próximos eventos, el mapa y una guía práctica de llegada.
+      </p>
+      <div class="mt-6 flex flex-wrap gap-2.5">
+        <a class="btn btn-outline-light btn-sm" href="/eventos/">Ver cartelera</a>
+        <a class="btn btn-primary btn-sm" href="/guias/como-llegar-estadio-arena-checklist/">
+          Checklist para llegar al recinto
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="py-12 sm:py-16">
+    <div class="wrap">
+      {countryGroups.length > 0 ? (
+        <div class="grid gap-10">
+          {countryGroups.map((group) => (
+            <section aria-labelledby={`pais-${group.code}`}>
+              <div class="mb-4 flex flex-wrap items-end justify-between gap-2 border-b border-white/10 pb-3">
+                <div>
+                  <h2 id={`pais-${group.code}`} class="m-0 text-2xl font-black text-white sm:text-3xl">
+                    {group.name}
+                  </h2>
+                  <p class="m-0 mt-1 text-sm text-slate-400">
+                    {group.venues.length} {group.venues.length === 1 ? 'recinto' : 'recintos'} ·{' '}
+                    {group.events} {group.events === 1 ? 'concierto' : 'conciertos'}
+                  </p>
+                </div>
+                <a class="link-arrow" href={`/eventos/?country=${group.code}`}>
+                  Eventos en {group.name} →
+                </a>
+              </div>
+
+              <div class="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+                {group.venues.map(({ venue, events: venueEvents }) => (
+                  <a
+                    class="group flex flex-col rounded-2xl border border-white/10 bg-white/[0.035] p-4 no-underline transition hover:-translate-y-0.5 hover:border-brand-aqua/45 hover:bg-white/[0.055] sm:p-5"
+                    href={`/recintos/${venue.slug}/`}
+                  >
+                    <div class="mb-2 flex flex-wrap items-center gap-2 text-[0.64rem] font-extrabold tracking-[0.12em] uppercase">
+                      <span class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-slate-300">
+                        {venue.city.name}
+                      </span>
+                      {guidedSlugs.has(venue.slug) && (
+                        <span class="rounded-full border border-brand-cyan/30 bg-brand-cyan/10 px-2.5 py-1 text-brand-mint">
+                          Guía de llegada
+                        </span>
+                      )}
+                    </div>
+                    <h3 class="mb-1.5 text-lg leading-snug font-extrabold text-white transition group-hover:text-brand-mint">
+                      {venue.name}
+                    </h3>
+                    <p class="m-0 mb-3 text-xs leading-relaxed text-slate-400">
+                      {venue.address || 'Dirección por confirmar en el mapa.'}
+                    </p>
+                    <span class="mt-auto inline-flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5 text-xs font-bold text-slate-300">
+                      <span>
+                        {venueEvents.length} {venueEvents.length === 1 ? 'concierto' : 'conciertos'}
+                      </span>
+                      <span class="text-brand-mint transition group-hover:text-white" aria-hidden="true">→</span>
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div class="empty-state">
+          <p class="m-0 text-slate-300">Todavía no hay recintos con conciertos publicados.</p>
+        </div>
+      )}
+
+      <AdSlot class="mt-10" />
+    </div>
+  </section>
+</Layout>

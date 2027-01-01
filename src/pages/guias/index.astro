@@ -1,0 +1,122 @@
+---
+import { getCollection } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import { breadcrumbLd, pageUrl, siteOrigin, type JsonLdObject } from '../../lib/seo';
+
+const guias = (await getCollection('guias')).sort(
+  (a, b) => a.data.order - b.data.order || a.data.title.localeCompare(b.data.title, 'es'),
+);
+const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
+const pageDescription =
+  'Guías prácticas para conciertos en Latinoamérica: cómo comprar boletos, entender los precios y cargos, llegar al recinto y resolver cancelaciones o reprogramaciones.';
+
+const guiasJsonLd: JsonLdObject[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Guías para conciertos en Latinoamérica',
+    url: pageUrl(origin, '/guias'),
+    description: pageDescription,
+    inLanguage: 'es',
+    isPartOf: { '@id': `${origin}/#website` },
+    mainEntity:
+      guias.length > 0
+        ? {
+            '@type': 'ItemList',
+            numberOfItems: guias.length,
+            itemListElement: guias.map((guide, index) => ({
+              '@type': 'ListItem',
+              position: index + 1,
+              url: pageUrl(origin, `/guias/${guide.id}`),
+              name: guide.data.title,
+            })),
+          }
+        : undefined,
+  },
+  breadcrumbLd(origin, [
+    { name: 'Inicio', path: '/' },
+    { name: 'Guías', path: '/guias' },
+  ]),
+];
+
+const cardTones = [
+  'from-brand-cyan/[0.22] via-brand-navy/60 to-brand-deep',
+  'from-brand-navy/85 via-brand-ink to-brand-deep',
+  'from-brand-aqua/[0.16] via-brand-navy/55 to-brand-deep',
+  'from-brand-mint/[0.12] via-brand-navy/45 to-brand-deep',
+];
+---
+
+<Layout title="Guías para conciertos en Latinoamérica" description={pageDescription} jsonLd={guiasJsonLd}>
+  <section class="page-hero">
+    <div class="wrap">
+      <ol class="breadcrumbs">
+        <li><a href="/">Inicio</a></li>
+        <li>Guías</li>
+      </ol>
+      <span class="eyebrow eyebrow--light">Vive la música con calma</span>
+      <h1>Guías para conciertos en Latinoamérica</h1>
+      <p class="lead">
+        Cómo comprar boletos, entender los precios referenciales y los cargos por servicio, llegar a
+        tiempo al recinto y resolver imprevistos. Información práctica, escrita por el equipo de
+        LatamWhere a partir de la experiencia de cubrir carteleras en toda la región.
+      </p>
+    </div>
+  </section>
+
+  <section class="py-12 sm:py-16">
+    <div class="wrap">
+      {guias.length > 0 ? (
+        <div class="grid gap-5 md:grid-cols-2">
+          {guias.map((guide, index) => (
+            <a
+              class:list={[
+                'group relative flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br p-6 no-underline shadow-[0_24px_60px_-40px_rgba(0,0,0,0.9)] transition duration-300 hover:-translate-y-1 hover:border-brand-aqua/45 hover:shadow-[0_28px_60px_-26px_rgba(32,218,217,0.3)] sm:p-7',
+                cardTones[index % cardTones.length],
+              ]}
+              href={`/guias/${guide.id}/`}
+            >
+              <span class="flex flex-wrap items-center gap-2 text-[0.66rem] font-extrabold tracking-[0.14em] uppercase">
+                <span class="rounded-full border border-brand-cyan/30 bg-brand-cyan/10 px-2.5 py-1 text-brand-mint">
+                  {guide.data.category}
+                </span>
+                <span class="text-slate-400">{guide.data.readingMinutes} min de lectura</span>
+              </span>
+              <h2 class="mt-4 mb-2.5 text-2xl leading-tight font-black text-white sm:text-[1.7rem]">
+                {guide.data.title}
+              </h2>
+              <p class="mb-6 text-sm leading-relaxed text-slate-300/85 sm:text-[0.95rem]">
+                {guide.data.description}
+              </p>
+              <span class="mt-auto inline-flex items-center gap-1.5 text-sm font-bold text-brand-mint transition group-hover:text-white">
+                Leer guía <span aria-hidden="true" class="transition group-hover:translate-x-1">→</span>
+              </span>
+            </a>
+          ))}
+        </div>
+      ) : (
+        <div class="empty-state">
+          <p class="m-0 text-slate-300">Estamos preparando las primeras guías. Vuelve pronto.</p>
+        </div>
+      )}
+
+      <div class="mt-10 grid gap-5 rounded-3xl border border-white/10 bg-white/[0.035] p-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-7">
+        <div>
+          <span class="eyebrow">Sigue explorando</span>
+          <h2 class="m-0 mb-1.5 text-2xl font-black text-white">Lleva la guía al siguiente concierto</h2>
+          <p class="m-0 max-w-[60ch] text-sm leading-relaxed text-slate-300/85">
+            Consulta la cartelera completa por fecha, revisa los recintos de cada ciudad y confirma
+            precios referenciales antes de comprar.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+          <a class="btn btn-primary btn-sm" href="/eventos/">Ver cartelera</a>
+          <a class="btn btn-outline btn-sm" href="/recintos/">Recintos</a>
+        </div>
+      </div>
+
+      <AdSlot class="mt-10" />
+    </div>
+  </section>
+</Layout>

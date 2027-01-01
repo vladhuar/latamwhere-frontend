@@ -1,11 +1,18 @@
 ---
 import type { GetStaticPaths } from 'astro';
+import { getCollection, render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import StatusBadge from '../../components/StatusBadge.astro';
 import SeatMap from '../../components/SeatMap.astro';
 import ArtistLinks from '../../components/ArtistLinks.astro';
 import AdSlot from '../../components/AdSlot.astro';
 import { loadBuildCatalog } from '../../lib/build';
+import {
+  buildAutoEventSummary,
+  buildEventFaq,
+  formatPriceRange,
+  getPriceRange,
+} from '../../lib/eventContent';
 import {
   countryName,
   formatDateTime,
@@ -89,12 +96,57 @@ const noTicketMessage =
         ? 'Los boletos todavía no están a la venta.'
         : 'Aún no hay un enlace oficial de boletos para este evento.';
 
+const priceRange = getPriceRange(event);
+const priceRangeText = formatPriceRange(priceRange);
+const faqItems = buildEventFaq(event);
+const autoSummary = buildAutoEventSummary(event);
+
+// Contenido editorial propio (opcional) separado del catálogo sincronizado.
+const [eventNotes, venueGuides, artistBios] = await Promise.all([
+  getCollection('eventos'),
+  getCollection('recintos'),
+  getCollection('artistas'),
+]);
+const eventNoteEntry = eventNotes.find((entry) => entry.id === event.slug);
+const EventNote = eventNoteEntry ? (await render(eventNoteEntry)).Content : null;
+const venueGuideEntry = venueGuides.find((entry) => entry.id === event.venue.slug);
+const VenueGuide = venueGuideEntry ? (await render(venueGuideEntry)).Content : null;
+const artistBioEntry = artistBios.find((entry) => entry.id === event.artist.slug);
+const artistBio =
+  artistBioEntry?.data.excerpt ||
+  event.artist.bio_es ||
+  'Aún no tenemos una biografía de este artista. Mientras tanto, puedes revisar sus próximos conciertos en la cartelera.';
+
 const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
 const eventPath = `/eventos/${event.slug}`;
 const eventUrl = pageUrl(origin, eventPath);
-const eventDescription = `${event.artist.name} en ${event.venue.name}, ${city} (${country}). ${formatDateTime(event.event_date, tz)}.`;
+const priceMeta = priceRange
+  ? priceRange.max
+    ? ` Entradas desde ${formatMoney(priceRange.min.amount, priceRange.min.currency)}.`
+    : ` Entradas: ${formatMoney(priceRange.min.amount, priceRange.min.currency)}.`
+  : '';
+const eventDescription = `${event.artist.name} en ${event.venue.name}, ${city} (${country}). ${formatDateTime(event.event_date, tz)}.${priceMeta}`;
 const socialImage = event.artist.image_url || event.seatmap_image_url || null;
 const ogImage = absoluteUrl(origin, socialImage || DEFAULT_OG_IMAGE);
+
+const offersLd = ticketCta
+  ? {
+      '@type': priceRange?.max ? 'AggregateOffer' : 'Offer',
+      url: ticketCta.href,
+      priceCurrency: priceRange?.min.currency || event.price_from?.currency || 'BOB',
+      ...(priceRange?.max
+        ? {
+            lowPrice: priceRange.min.amount,
+            highPrice: priceRange.max.amount,
+            offerCount: event.ticket_tiers.length,
+          }
+        : { price: priceRange?.min.amount || event.price_from?.amount || undefined }),
+      availability:
+        event.status === 'SOLD_OUT'
+          ? 'https://schema.org/SoldOut'
+          : 'https://schema.org/InStock',
+    }
+  : undefined;
 
 const musicEventLd: JsonLdObject = {
   '@context': 'https://schema.org',
@@ -125,23 +177,22 @@ const musicEventLd: JsonLdObject = {
     url: pageUrl(origin, `/artistas/${event.artist.slug}`),
     image: event.artist.image_url ? absoluteUrl(origin, event.artist.image_url) : undefined,
   },
-  offers:
-    event.ticket_url && event.status !== 'CANCELLED' && event.status !== 'PAST'
-      ? {
-          '@type': 'Offer',
-          url: event.ticket_url,
-          priceCurrency: event.price_from?.currency || 'BOB',
-          price: event.price_from?.amount || undefined,
-          availability:
-            event.status === 'SOLD_OUT'
-              ? 'https://schema.org/SoldOut'
-              : 'https://schema.org/InStock',
-        }
-      : undefined,
+  offers: offersLd,
+};
+
+const faqLd: JsonLdObject = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: faqItems.map((item) => ({
+    '@type': 'Question',
+    name: item.question,
+    acceptedAnswer: { '@type': 'Answer', text: item.answer },
+  })),
 };
 
 const eventJsonLd: JsonLdObject[] = [
   musicEventLd,
+  faqLd,
   breadcrumbLd(origin, [
     { name: 'Inicio', path: '/' },
     { name: 'Eventos', path: '/eventos' },
@@ -162,7 +213,7 @@ const reportLink =
 ---
 
 <Layout
-  title={`${event.title} — ${event.artist.name}`}
+  title={`${event.title} — precios, boletos y cómo llegar`}
   description={eventDescription}
   image={socialImage}
   imageAlt={socialImage ? `${event.artist.name} en ${event.venue.name}, ${city}` : undefined}
@@ -252,14 +303,18 @@ const reportLink =
                 <div class="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 backdrop-blur">
                   <span class="text-lg leading-none text-brand-aqua" aria-hidden="true">✦</span>
                   <div class="min-w-0">
-                    <span class={metaLabel}>Precio desde</span>
+                    <span class={metaLabel}>{priceRange?.max ? 'Precio referencial' : 'Precio desde'}</span>
                     <strong class={metaStrong}>
-                      {event.price_from
-                        ? formatMoney(event.price_from.amount, event.price_from.currency)
+                      {priceRange
+                        ? formatMoney(priceRange.min.amount, priceRange.min.currency)
                         : 'Por confirmar'}
                     </strong>
                     <small class={metaSmall}>
-                      {event.ticket_tiers.length} {event.ticket_tiers.length === 1 ? 'sector' : 'sectores'}
+                      {priceRange?.max
+                        ? `Hasta ${formatMoney(priceRange.max.amount, priceRange.max.currency)}`
+                        : event.ticket_tiers.length > 0
+                          ? `${event.ticket_tiers.length} ${event.ticket_tiers.length === 1 ? 'sector' : 'sectores'}`
+                          : 'Precio referencial'}
                     </small>
                   </div>
                 </div>
@@ -317,6 +372,27 @@ const reportLink =
                 </div>
               </div>
             )}
+
+            <article class="panel" id="sobre-concierto">
+              <span class="eyebrow">Contexto</span>
+              <h2>Sobre este concierto</h2>
+              {EventNote ? (
+                <div class="legal-prose mt-4 max-w-none">
+                  <EventNote />
+                </div>
+              ) : (
+                <div class="mt-4 grid gap-3 text-sm leading-relaxed text-slate-300/85">
+                  {autoSummary.map((paragraph) => (
+                    <p class="m-0">{paragraph}</p>
+                  ))}
+                </div>
+              )}
+              <p class="mt-4 mb-0 border-t border-dashed border-white/10 pt-3.5 text-xs leading-relaxed text-slate-400">
+                {EventNote
+                  ? 'Nota editorial de LatamWhere basada en datos públicos del evento, la ticketera y el recinto.'
+                  : 'Resumen elaborado por LatamWhere con los datos públicos del evento (fecha, recinto, ticketera, precios referenciales y setlist).'}
+              </p>
+            </article>
 
             <article class="panel">
               <span class="eyebrow">Datos clave</span>
@@ -383,9 +459,27 @@ const reportLink =
               </p>
             </article>
 
-            <article class="panel">
+            <article class="panel" id="precios">
               <span class="eyebrow">Entradas</span>
               <h2>Sectores y precios referenciales</h2>
+
+              {priceRange && (
+                <div class="mt-4 flex flex-wrap items-end justify-between gap-2 rounded-2xl border border-brand-cyan/20 bg-brand-cyan/[0.06] px-4 py-3">
+                  <div>
+                    <span class="block text-[0.64rem] font-extrabold tracking-[0.14em] text-slate-400 uppercase">
+                      {priceRange.max ? 'Rango de precios referenciales' : 'Precio referencial'}
+                    </span>
+                    <strong class="mt-0.5 block text-lg leading-tight font-black text-white">
+                      {priceRangeText}
+                    </strong>
+                  </div>
+                  <span class="text-xs text-slate-400">
+                    {event.ticket_tiers.length > 0
+                      ? `${event.ticket_tiers.length} ${event.ticket_tiers.length === 1 ? 'sector cargado' : 'sectores cargados'}`
+                      : 'Sin desglose por sector'}
+                  </span>
+                </div>
+              )}
 
               {event.ticket_tiers.length > 0 ? (
                 <ul class="m-0 mt-4 grid list-none gap-2.5 p-0">
@@ -495,6 +589,33 @@ const reportLink =
                 </figure>
               )}
 
+              <div class="mt-5 rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+                <p class="m-0 text-[0.68rem] font-extrabold tracking-[0.14em] text-brand-mint uppercase">
+                  Cómo llegar
+                </p>
+                {VenueGuide ? (
+                  <div class="legal-prose mt-2.5 max-w-none">
+                    <VenueGuide />
+                  </div>
+                ) : (
+                  <p class="mt-2 mb-0 text-sm leading-relaxed text-slate-300/85">
+                    {event.venue.address
+                      ? `${event.venue.name} se encuentra en ${event.venue.address}, ${city}, ${country}. `
+                      : `${event.venue.name} está en ${city}, ${country}; la dirección exacta no está publicada en esta ficha. `}
+                    Usa el botón «Cómo llegar» para abrir la ruta en Google Maps desde tu ubicación.
+                    Llega con antelación (entre 2 y 3 horas si es un estadio), confirma por dónde es
+                    tu acceso y prioriza transporte público o taxi de app para evitar problemas de
+                    estacionamiento.
+                  </p>
+                )}
+                <a
+                  class="mt-3 inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-brand-mint no-underline hover:underline"
+                  href={`/recintos/${event.venue.slug}/`}
+                >
+                  Ver guía del recinto {event.venue.name} →
+                </a>
+              </div>
+
               <div class="mt-5 flex flex-wrap gap-2.5">
                 <a class="btn btn-primary btn-sm" href={mapURL} target="_blank" rel="noopener noreferrer">
                   Abrir ubicación en Google Maps ↗
@@ -515,6 +636,33 @@ const reportLink =
                 muestran por separado: el mapa de sectores está en la sección «Mapa de
                 sectores», más arriba en esta ficha.
               </p>
+            </article>
+
+            <article class="panel" id="preguntas-frecuentes">
+              <span class="eyebrow">Antes de ir</span>
+              <h2>Preguntas frecuentes</h2>
+              <div class="faq-list">
+                {faqItems.map((item) => (
+                  <details class="faq-item">
+                    <summary>{item.question}</summary>
+                    <div class="faq-item__answer">
+                      <p>{item.answer}</p>
+                    </div>
+                  </details>
+                ))}
+              </div>
+              <div class="mt-5 flex flex-wrap items-center gap-2 border-t border-dashed border-white/10 pt-4">
+                <span class="mr-1 text-xs font-bold text-slate-400">Guías útiles:</span>
+                <a class="btn btn-outline btn-sm" href="/guias/como-comprar-boletos-conciertos-latinoamerica/">
+                  Cómo comprar boletos
+                </a>
+                <a class="btn btn-outline btn-sm" href="/guias/como-llegar-estadio-arena-checklist/">
+                  Cómo llegar al recinto
+                </a>
+                <a class="btn btn-outline btn-sm" href="/guias/precios-referenciales-cargos-servicio-sectores/">
+                  Precios y cargos por servicio
+                </a>
+              </div>
             </article>
 
             {event.setlist && event.setlist.songs.length > 0 && (
@@ -569,8 +717,7 @@ const reportLink =
                   <p class="mb-2 text-xs font-bold tracking-[0.1em] text-brand-aqua uppercase">{event.artist.genre}</p>
                 )}
                 <p class="mb-3.5 text-sm leading-relaxed text-slate-300/85">
-                  {event.artist.bio_es ||
-                    'Aún no tenemos una biografía de este artista. Mientras tanto, puedes revisar sus próximos conciertos en la cartelera.'}
+                  {artistBio}
                 </p>
                 {event.artist.links && event.artist.links.length > 0 && (
                   <div class="mb-4">
@@ -593,12 +740,19 @@ const reportLink =
               </div>
 
               <div class="mb-4">
-                <span class="block text-[0.7rem] font-bold tracking-[0.1em] text-slate-400 uppercase">Precio desde</span>
+                <span class="block text-[0.7rem] font-bold tracking-[0.1em] text-slate-400 uppercase">
+                  {priceRange?.max ? 'Precio desde' : 'Precio referencial'}
+                </span>
                 <strong class="bg-gradient-to-r from-brand-aqua to-brand-mint bg-clip-text text-4xl leading-tight font-black text-transparent">
-                  {event.price_from
-                    ? formatMoney(event.price_from.amount, event.price_from.currency)
+                  {priceRange
+                    ? formatMoney(priceRange.min.amount, priceRange.min.currency)
                     : 'Por confirmar'}
                 </strong>
+                {priceRange?.max && (
+                  <span class="mt-1 block text-xs font-semibold text-slate-300">
+                    Hasta {formatMoney(priceRange.max.amount, priceRange.max.currency)} según sector
+                  </span>
+                )}
               </div>
 
               {ticketCta ? (

@@ -1,12 +1,14 @@
 ---
 import type { GetStaticPaths } from 'astro';
+import { getCollection, render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import EventCard from '../../components/EventCard.astro';
 import EmptyState from '../../components/EmptyState.astro';
 import Pagination from '../../components/Pagination.astro';
 import AdSlot from '../../components/AdSlot.astro';
-import { loadCityFirstPages, type CityFirstPage } from '../../lib/build';
-import { countryName, formatDate } from '../../lib/format';
+import { loadBuildCatalog, loadCityFirstPages, type CityFirstPage } from '../../lib/build';
+import { countryName, formatDate, formatDateTime } from '../../lib/format';
+import { getVenuesFromEvents } from '../../lib/venues';
 import type { EventSummary } from '../../lib/types';
 import { breadcrumbLd, pageUrl, siteOrigin, type JsonLdObject } from '../../lib/seo';
 
@@ -32,9 +34,40 @@ interface Props {
 const { city, events, total } = Astro.props as Props;
 const country = countryName(city.country_code);
 
+// Guía editorial propia de la ciudad (opcional) y recintos derivados del catálogo.
+const cityGuides = await getCollection('ciudades');
+const cityGuideEntry = cityGuides.find((entry) => entry.id === city.slug);
+const CityGuide = cityGuideEntry ? (await render(cityGuideEntry)).Content : null;
+const { events: allEvents } = await loadBuildCatalog();
+const cityVenues = getVenuesFromEvents(
+  allEvents.filter((event) => event.venue.city.slug === city.slug),
+);
+const topVenues = cityVenues.slice(0, 8);
+const nextCityEvent = [...allEvents]
+  .filter(
+    (event) =>
+      event.venue.city.slug === city.slug &&
+      event.status !== 'CANCELLED' &&
+      event.status !== 'PAST',
+  )
+  .sort((a, b) => new Date(a.event_date).getTime() - new Date(b.event_date).getTime())[0];
+
+const cityEventWord = city.upcoming_events === 1 ? 'concierto próximo' : 'conciertos próximos';
+const cityVenuePart =
+  cityVenues.length > 0
+    ? `, repartidos en ${cityVenues.length} ${cityVenues.length === 1 ? 'recinto' : 'recintos'}`
+    : '';
+const fallbackIntro = `${city.name} tiene ${city.upcoming_events} ${cityEventWord} en cartelera${cityVenuePart}.${
+  nextCityEvent
+    ? ` La próxima cita confirmada es ${nextCityEvent.title}, el ${formatDateTime(nextCityEvent.event_date, city.timezone)} en ${nextCityEvent.venue.name}.`
+    : ''
+}`;
+
 const origin = siteOrigin(Astro.site, new URL(Astro.url.origin));
 const cityPath = `/ciudades/${city.slug}`;
-const cityDescription = `Próximos conciertos en ${city.name}, ${country}: fechas, recintos y precios referenciales.`;
+const cityDescription = `Próximos conciertos en ${city.name}, ${country}: ${city.upcoming_events} ${
+  city.upcoming_events === 1 ? 'fecha' : 'fechas'
+}, recintos, guía de llegada y precios referenciales.`;
 
 const cityJsonLd: JsonLdObject[] = [
   {
@@ -138,6 +171,86 @@ const cityJsonLd: JsonLdObject[] = [
       </div>
 
       <AdSlot class="mt-10" />
+    </div>
+  </section>
+
+  <section class="pb-14 sm:pb-16">
+    <div class="wrap">
+      <div class="grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+        <article class="panel">
+          <span class="eyebrow">Guía de la ciudad</span>
+          <h2>Conciertos en {city.name}: lo que conviene saber</h2>
+          {CityGuide ? (
+            <div class="legal-prose mt-4 max-w-none">
+              <CityGuide />
+            </div>
+          ) : (
+            <div class="legal-prose mt-4 max-w-none">
+              <p>{fallbackIntro}</p>
+              <p>
+                Antes de comprar, revisa la fecha y hora local, confirma el recinto en el mapa y
+                consulta la ticketera oficial enlazada en cada ficha. Los precios publicados son
+                referenciales y no incluyen cargos por servicio.
+              </p>
+              <p>
+                Si viajas desde otra ciudad, reserva alojamiento cerca de una zona bien conectada y
+                suma tiempo extra para llegar al recinto. En nuestra guía sobre{' '}
+                <a href="/guias/como-llegar-estadio-arena-checklist/">cómo llegar a un estadio o arena</a>{' '}
+                tienes una checklist práctica.
+              </p>
+            </div>
+          )}
+          <p class="mt-4 mb-0 border-t border-dashed border-white/10 pt-3.5 text-xs leading-relaxed text-slate-400">
+            {CityGuide
+              ? 'Guía editorial de LatamWhere sobre la escena de conciertos local. Confirma siempre horarios y accesos en los canales oficiales.'
+              : 'Información elaborada por LatamWhere con los datos públicos del catálogo de eventos.'}
+          </p>
+        </article>
+
+        <div class="grid gap-6">
+          <article class="panel">
+            <span class="eyebrow">Recintos</span>
+            <h2>Dónde se realizan los conciertos</h2>
+            {topVenues.length > 0 ? (
+              <ul class="m-0 mt-4 grid list-none gap-2.5 p-0">
+                {topVenues.map(({ venue, events: venueEvents }) => (
+                  <li class="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.035] px-3.5 py-3">
+                    <a
+                      class="min-w-0 font-bold text-slate-100 no-underline transition hover:text-brand-mint"
+                      href={`/recintos/${venue.slug}/`}
+                    >
+                      <span class="block truncate">{venue.name}</span>
+                      <span class="mt-0.5 block text-xs font-normal text-slate-400">
+                        {venueEvents.length} {venueEvents.length === 1 ? 'concierto' : 'conciertos'} · Ver cómo llegar
+                      </span>
+                    </a>
+                    <span class="shrink-0 text-brand-mint" aria-hidden="true">→</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="mt-4 mb-0 text-sm text-slate-400">Sin recintos registrados por ahora.</p>
+            )}
+            <a class="mt-4 inline-flex min-h-10 items-center text-sm font-bold text-brand-mint no-underline hover:underline" href="/recintos/">
+              Ver todos los recintos →
+            </a>
+          </article>
+
+          <article class="panel">
+            <span class="eyebrow">Antes de ir</span>
+            <h2>Guías para tu noche de concierto</h2>
+            <div class="mt-4 flex flex-wrap gap-2">
+              <a class="chip" href="/guias/como-comprar-boletos-conciertos-latinoamerica/">Cómo comprar boletos</a>
+              <a class="chip" href="/guias/precios-referenciales-cargos-servicio-sectores/">Precios y cargos</a>
+              <a class="chip" href="/guias/como-llegar-estadio-arena-checklist/">Cómo llegar al recinto</a>
+              <a class="chip" href="/guias/concierto-cancelado-o-reprogramado-reembolsos/">Cancelaciones y reembolsos</a>
+            </div>
+            <a class="mt-4 inline-flex min-h-10 items-center text-sm font-bold text-brand-mint no-underline hover:underline" href="/guias/">
+              Ver todas las guías →
+            </a>
+          </article>
+        </div>
+      </div>
     </div>
   </section>
 </Layout>

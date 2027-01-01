@@ -1,5 +1,7 @@
 import type { APIRoute } from 'astro';
+import { getCollection } from 'astro:content';
 import { loadBuildCatalog } from '../lib/build';
+import { getVenuesFromEvents } from '../lib/venues';
 import { siteOrigin } from '../lib/seo';
 
 // Sitemap estático generado en el build con el mismo catálogo real que las
@@ -46,11 +48,14 @@ function latestDate(values: Array<string | undefined>): string | undefined {
 export const GET: APIRoute = async ({ site }) => {
   const origin = siteOrigin(site, new URL(FALLBACK_SITE));
   const { events, artists, cities } = await loadBuildCatalog();
+  const guias = await getCollection('guias');
+  const venues = getVenuesFromEvents(events);
 
   const eventLastmod = latestDate(events.map((event) => event.updated_at));
 
   const artistLastmod = new Map<string, string | undefined>();
   const cityLastmod = new Map<string, string | undefined>();
+  const venueLastmod = new Map<string, string | undefined>();
   for (const event of events) {
     const iso = toIsoDate(event.updated_at);
     if (!iso) continue;
@@ -58,12 +63,20 @@ export const GET: APIRoute = async ({ site }) => {
     if (!currentArtist || iso > currentArtist) artistLastmod.set(event.artist.slug, iso);
     const currentCity = cityLastmod.get(event.venue.city.slug);
     if (!currentCity || iso > currentCity) cityLastmod.set(event.venue.city.slug, iso);
+    const currentVenue = venueLastmod.get(event.venue.slug);
+    if (!currentVenue || iso > currentVenue) venueLastmod.set(event.venue.slug, iso);
   }
+
+  const guideLastmod = latestDate(
+    guias.map((guide) => (guide.data.updatedAt ?? guide.data.publishedAt).toISOString()),
+  );
 
   const entries: SitemapEntry[] = [
     { path: '/', lastmod: eventLastmod },
     { path: '/eventos/', lastmod: eventLastmod },
     { path: '/ciudades/', lastmod: eventLastmod },
+    { path: '/recintos/', lastmod: eventLastmod },
+    { path: '/guias/', lastmod: guideLastmod },
     // Páginas informativas y legales (contenido estable, sin lastmod de eventos).
     { path: '/sobre/' },
     { path: '/privacidad/' },
@@ -71,6 +84,16 @@ export const GET: APIRoute = async ({ site }) => {
     { path: '/aviso-legal/' },
     { path: '/terminos/' },
   ];
+
+  for (const guide of guias) {
+    entries.push({
+      path: `/guias/${guide.id}/`,
+      lastmod: toIsoDate((guide.data.updatedAt ?? guide.data.publishedAt).toISOString()),
+    });
+  }
+  for (const { venue } of venues) {
+    entries.push({ path: `/recintos/${venue.slug}/`, lastmod: venueLastmod.get(venue.slug) });
+  }
 
   for (const event of events) {
     entries.push({ path: `/eventos/${event.slug}/`, lastmod: toIsoDate(event.updated_at) });

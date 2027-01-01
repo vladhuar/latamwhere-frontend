@@ -314,13 +314,14 @@
   }
 
   .mobile-nav {
+    --mobile-nav-height: 3.5rem;
     position: fixed;
     right: 0;
     bottom: 0;
     left: 0;
     z-index: 70;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     padding-bottom: env(safe-area-inset-bottom, 0px);
     background: rgba(10, 18, 32, 0.94);
     border-top: 1px solid rgba(255, 255, 255, 0.08);
@@ -331,24 +332,169 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.22rem;
-    padding: 0.6rem 0.25rem 0.55rem;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: var(--mobile-nav-height);
+    padding: 0.45rem 0.2rem 0.4rem;
+    appearance: none;
+    border: 0;
+    background: transparent;
     color: #94a3b8;
-    font-size: 0.62rem;
+    font-family: inherit;
+    font-size: 0.66rem;
     font-weight: 700;
     line-height: 1;
     text-decoration: none;
+    cursor: pointer;
     transition: color 0.2s ease;
   }
 
   .mobile-tab svg {
     width: 1.3rem;
     height: 1.3rem;
+    flex-shrink: 0;
   }
 
   .mobile-tab[aria-current="page"] {
     color: #8be9e7;
     background: radial-gradient(4rem 2.4rem at 50% 0%, rgba(32, 218, 217, 0.18), transparent 75%);
+  }
+
+  /* Hoja inferior del menú «Más» (solo móvil/tablet) */
+  .mobile-sheet:not([open]) {
+    display: none;
+  }
+
+  .mobile-sheet {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 90;
+    width: min(100%, 34rem);
+    max-width: 34rem;
+    max-height: 82vh;
+    max-height: min(82dvh, 40rem);
+    margin: 0 auto;
+    padding: 1.15rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid rgba(139, 233, 231, 0.18);
+    border-bottom: 0;
+    border-radius: 1.5rem 1.5rem 0 0;
+    background: linear-gradient(180deg, #0e1930 0%, #0a1220 100%);
+    color: #e2e8f0;
+    box-shadow: 0 -28px 70px -18px rgba(0, 0, 0, 0.9);
+  }
+
+  .mobile-sheet[open] {
+    animation: mobile-sheet-in 0.22s ease-out;
+  }
+
+  .mobile-sheet::backdrop {
+    background: rgba(4, 10, 20, 0.72);
+    backdrop-filter: blur(4px);
+  }
+
+  @keyframes mobile-sheet-in {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .mobile-sheet__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .mobile-sheet__eyebrow {
+    margin: 0 0 0.25rem;
+    color: #8be9e7;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  .mobile-sheet__title {
+    margin: 0;
+    color: #fff;
+    font-size: 1.45rem;
+    line-height: 1.1;
+  }
+
+  .mobile-sheet__close {
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex-shrink: 0;
+    place-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #e2e8f0;
+    cursor: pointer;
+  }
+
+  .mobile-sheet__close:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+  }
+
+  .mobile-sheet__nav {
+    display: grid;
+    gap: 1.1rem;
+    padding-top: 1rem;
+  }
+
+  .mobile-sheet__group-title {
+    margin: 0 0 0.25rem;
+    padding: 0 0.15rem;
+    color: #94a3b8;
+    font-size: 0.65rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .mobile-sheet__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .mobile-sheet__link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.15rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    color: #e2e8f0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .mobile-sheet__link::after {
+    content: "›";
+    color: #64748b;
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+
+  .mobile-sheet__link:hover,
+  .mobile-sheet__link:hover::after {
+    color: #8be9e7;
   }
 
   @media (max-width: 1023px) {
@@ -1404,6 +1550,144 @@
   .cookie-banner__actions .btn {
     flex: 1;
   }
+}
+
+/* En móvil/tablet el aviso se coloca por encima de la navegación inferior
+   para no tapar el acceso a las secciones mientras no se acepta. */
+@media (max-width: 1023px) {
+  .cookie-banner {
+    /* 3.5rem de la barra inferior + 1px de su borde superior */
+    bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+    z-index: 75;
+    max-height: calc(100dvh - 3.5rem - 1px - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    padding-bottom: 0.95rem;
+  }
+}
+
+/* ---------- Preguntas frecuentes de la ficha de evento ---------- */
+.faq-list {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 1.1rem;
+}
+
+.faq-item {
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.035);
+}
+
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3rem;
+  padding: 0.85rem 1rem;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.35;
+  list-style: none;
+  cursor: pointer;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary::after {
+  content: "+";
+  display: grid;
+  flex: none;
+  width: 1.65rem;
+  height: 1.65rem;
+  place-items: center;
+  border: 1px solid rgb(139 233 231 / 0.28);
+  border-radius: 999px;
+  color: #8be9e7;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.faq-item[open] summary::after {
+  content: "−";
+  background: rgb(32 218 217 / 0.14);
+}
+
+.faq-item summary:hover {
+  background: rgb(255 255 255 / 0.04);
+}
+
+.faq-item summary:focus-visible {
+  outline: 2px solid #8be9e7;
+  outline-offset: -2px;
+}
+
+.faq-item__answer {
+  padding: 0 1rem 1rem;
+  color: rgb(203 213 225 / 0.86);
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+.faq-item__answer p {
+  margin: 0;
+}
+
+.faq-item__answer p + p {
+  margin-top: 0.55rem;
+}
+
+.faq-item__answer a {
+  color: #8be9e7;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---------- Prosa editorial (guías, recintos y ciudades) ---------- */
+.legal-prose blockquote {
+  margin: 1.25rem 0;
+  padding: 0.85rem 1rem;
+  border-left: 3px solid #20dad9;
+  border-radius: 0 0.9rem 0.9rem 0;
+  background: rgb(32 218 217 / 0.07);
+  color: rgb(226 232 240 / 0.9);
+}
+
+.legal-prose blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.legal-prose hr {
+  margin: 1.75rem 0;
+  border: 0;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+}
+
+.legal-prose table {
+  width: 100%;
+  margin: 1.25rem 0;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.legal-prose th,
+.legal-prose td {
+  padding: 0.55rem 0.65rem;
+  border-bottom: 1px solid rgb(255 255 255 / 0.09);
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-prose th {
+  color: #fff;
+  font-weight: 700;
 }
 
 /* ---------- Espacios publicitarios (AdSense) ---------- */

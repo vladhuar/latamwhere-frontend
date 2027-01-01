@@ -18,6 +18,8 @@ const discoverNav = [
   { href: '/', label: 'Inicio' },
   { href: '/eventos/', label: 'Cartelera' },
   { href: '/ciudades/', label: 'Ciudades' },
+  { href: '/recintos/', label: 'Recintos' },
+  { href: '/guias/', label: 'Guías de conciertos' },
 ];
 
 const communityNav: { href: string; label: string; exact?: boolean }[] = [
@@ -31,6 +33,35 @@ const mobileNav = [
   { href: '/eventos/', label: 'Eventos' },
   { href: '/ciudades/', label: 'Ciudades' },
   { href: '/reportar/', label: 'Reportar' },
+];
+
+const moreNavGroups = [
+  {
+    title: 'Explorar',
+    links: [
+      { href: '/buscar/', label: 'Buscar conciertos' },
+      { href: '/recintos/', label: 'Recintos y cómo llegar' },
+      { href: '/guias/', label: 'Guías de conciertos' },
+    ],
+  },
+  {
+    title: 'Comunidad',
+    links: [
+      { href: '/reportar/?report_type=new_event', label: 'Reportar un concierto' },
+      { href: '/reportar/?report_type=price_update', label: 'Actualizar precios' },
+      { href: '/reportar/?report_type=correction', label: 'Corregir datos' },
+    ],
+  },
+  {
+    title: 'LatamWhere',
+    links: [
+      { href: '/sobre/', label: 'Sobre LatamWhere' },
+      { href: '/privacidad/', label: 'Política de privacidad' },
+      { href: '/cookies/', label: 'Política de cookies' },
+      { href: '/aviso-legal/', label: 'Aviso legal' },
+      { href: '/terminos/', label: 'Términos y condiciones' },
+    ],
+  },
 ];
 
 function navActive(href: string, exact = false): boolean {
@@ -73,6 +104,12 @@ function navActive(href: string, exact = false): boolean {
             )}
             {item.href === '/ciudades/' && (
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z" stroke="currentColor" stroke-width="2"></path><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="2"></circle></svg>
+            )}
+            {item.href === '/recintos/' && (
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20V9.5L12 4l8 5.5V20M9 20v-6h6v6M4 20h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+            )}
+            {item.href === '/guias/' && (
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5v-15ZM5 20.5A2.5 2.5 0 0 0 7.5 23H19v-5M9 8h6M9 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
             )}
             <span>{item.label}</span>
           </a>
@@ -192,17 +229,102 @@ function navActive(href: string, exact = false): boolean {
       <span>{item.label}</span>
     </a>
   ))}
+  <button
+    class="mobile-tab"
+    type="button"
+    data-more-toggle
+    aria-expanded="false"
+    aria-controls="mobile-more"
+  >
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+    </svg>
+    <span>Más</span>
+  </button>
 </nav>
+
+<dialog id="mobile-more" class="mobile-sheet" aria-labelledby="mobile-more-title">
+  <div class="mobile-sheet__inner">
+    <div class="mobile-sheet__header">
+      <div>
+        <p class="mobile-sheet__eyebrow">Menú</p>
+        <h2 id="mobile-more-title" class="mobile-sheet__title">Más secciones</h2>
+      </div>
+      <button type="button" class="mobile-sheet__close" data-more-close aria-label="Cerrar menú">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+        </svg>
+      </button>
+    </div>
+    <nav aria-label="Más secciones de LatamWhere" class="mobile-sheet__nav">
+      {moreNavGroups.map((group) => (
+        <div class="mobile-sheet__group">
+          <p class="mobile-sheet__group-title">{group.title}</p>
+          <ul class="mobile-sheet__list">
+            {group.links.map((link) => (
+              <li>
+                <a class="mobile-sheet__link" href={link.href}>{link.label}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  </div>
+</dialog>
 
 <script>
   // En el sitio estático el HTML se genera sin query string: sincronizamos en
   // el navegador el buscador de la topbar y los enlaces activos con location.
   const headerInput = document.getElementById('header-q') as HTMLInputElement | null;
   const navLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[data-nav-href]'));
+  const moreToggle = document.querySelector<HTMLButtonElement>('[data-more-toggle]');
+  const moreDialog = document.getElementById('mobile-more') as HTMLDialogElement | null;
+  const moreActivePaths = [
+    '/buscar',
+    '/recintos',
+    '/guias',
+    '/sobre',
+    '/privacidad',
+    '/cookies',
+    '/aviso-legal',
+    '/terminos',
+  ];
 
   function normalizePath(pathname: string): string {
     if (!pathname || pathname === '/') return '/';
     return pathname.replace(/\/+$/, '');
+  }
+
+  function closeMoreMenu() {
+    if (!moreDialog || !moreDialog.open) return;
+    if (typeof moreDialog.close === 'function') moreDialog.close();
+    else moreDialog.removeAttribute('open');
+  }
+
+  if (moreToggle && moreDialog) {
+    moreToggle.addEventListener('click', () => {
+      if (moreDialog.open) {
+        closeMoreMenu();
+        return;
+      }
+      if (typeof moreDialog.showModal === 'function') moreDialog.showModal();
+      else moreDialog.setAttribute('open', '');
+      moreToggle.setAttribute('aria-expanded', 'true');
+    });
+
+    moreDialog.querySelectorAll('[data-more-close]').forEach((button) => {
+      button.addEventListener('click', closeMoreMenu);
+    });
+    moreDialog.querySelectorAll('a').forEach((link) => {
+      link.addEventListener('click', closeMoreMenu);
+    });
+    moreDialog.addEventListener('click', (event) => {
+      if (event.target === moreDialog) closeMoreMenu();
+    });
+    moreDialog.addEventListener('close', () => {
+      moreToggle.setAttribute('aria-expanded', 'false');
+    });
   }
 
   function syncHeader() {
@@ -228,6 +350,14 @@ function navActive(href: string, exact = false): boolean {
       }
       if (active) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
+    }
+
+    if (moreToggle) {
+      const moreActive = moreActivePaths.some(
+        (path) => pathname === path || pathname.startsWith(`${path}/`),
+      );
+      if (moreActive) moreToggle.setAttribute('aria-current', 'page');
+      else moreToggle.removeAttribute('aria-current');
     }
   }
 
